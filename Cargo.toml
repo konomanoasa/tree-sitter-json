@@ -1,6 +1,6 @@
 [package]
 name = "konomanoasa-tree-sitter-json"
-version = "0.6.1"
+version = "0.6.2"
 description = "Tree-sitter grammar for JSON."
 readme = "README.md"
 license = "MIT"
