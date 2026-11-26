@@ -3,10 +3,10 @@ use tree_sitter::{Parser, Query, QueryCursor, StreamingIterator};
 
 #[test]
 fn parses_valid_source() {
+  let source = r#"{"a":[true,1,"x"]}"#;
   let language = grammar::LANGUAGE.into();
   let mut parser = Parser::new();
   parser.set_language(&language).unwrap();
-  let source = br#"{"a":[true,1,"x"]}"#;
   let tree = parser.parse(source, None).unwrap();
   let root = tree.root_node();
   assert_eq!(root.kind(), "json_text");
@@ -15,12 +15,12 @@ fn parses_valid_source() {
   assert!(grammar::NODE_TYPES.contains("\"json_text\""));
   let query = Query::new(&language, grammar::HIGHLIGHTS_QUERY).unwrap();
   let mut cursor = QueryCursor::new();
-  let mut captures = cursor.captures(&query, root, source.as_slice());
+  let mut captures = cursor.captures(&query, root, source.as_bytes());
   let mut properties = Vec::new();
   while let Some((matched, index)) = captures.next() {
     let capture = matched.captures()[*index];
     if query.capture_names()[capture.index as usize] == "property" {
-      properties.push(capture.node.utf8_text(source).unwrap());
+      properties.push(capture.node.utf8_text(source.as_bytes()).unwrap());
     }
   }
   assert_eq!(properties, ["a"]);
