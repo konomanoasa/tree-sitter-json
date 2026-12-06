@@ -4,6 +4,7 @@ All six value categories
 ==================
 [{},[],"x",123,true,false,null]
 ---
+
 0:0  - 0:31   json_text
 0:0  - 0:31     value
 0:0  - 0:31       array
@@ -51,6 +52,7 @@ Four layout characters
 [ 1,	2] }
 
 ---
+
 0:0  - 3:0    json_text
 1:1  - 2:10     value
 1:1  - 2:10       object
@@ -78,36 +80,12 @@ Four layout characters
 2:9  - 2:10         "}"
 
 ==================
-Initial BOM and UTF-8 leaves retain original byte positions
-:cst
-==================
-﻿{"é":"😀"}
----
-0:3  - 0:16   json_text
-0:3  - 0:16     value
-0:3  - 0:16       object
-0:3  - 0:4          "{"
-0:4  - 0:15         member
-0:4  - 0:8            name: string
-0:4  - 0:5              "\""
-0:5  - 0:7              char
-0:5  - 0:7                unescaped `é`
-0:7  - 0:8              "\""
-0:8  - 0:9            ":"
-0:9  - 0:15           value: value
-0:9  - 0:15             string
-0:9  - 0:10               "\""
-0:10 - 0:14               char
-0:10 - 0:14                 unescaped `😀`
-0:14 - 0:15               "\""
-0:15 - 0:16         "}"
-
-==================
 Extra root value
 :cst
 ==================
 1 true
 ---
+
 0:0 - 0:6   json_text
 0:0 - 0:1     value
 0:0 - 0:1       number
@@ -125,6 +103,7 @@ Root stray delimiter preserves the first value
 ==================
 }true
 ---
+
 0:0 - 0:5   json_text
 0:0 - 0:1     issue: syntax_issue
 0:0 - 0:1       invalid_syntax
@@ -133,30 +112,12 @@ Root stray delimiter preserves the first value
 0:1 - 0:5       "true"
 
 ==================
-Noninitial BOM is not layout
-:cst
-==================
- ﻿[]
----
-0:0 - 0:6   json_text
-0:1 - 0:4     value
-0:1 - 0:4       issue: syntax_issue
-0:1 - 0:4         invalid_syntax
-0:1 - 0:4           invalid_value `﻿`
-0:4 - 0:6     issue: syntax_issue
-0:4 - 0:6       invalid_syntax
-0:4 - 0:6         unexpected_value
-0:4 - 0:6           value
-0:4 - 0:6             array
-0:4 - 0:5               "["
-0:5 - 0:6               "]"
-
-==================
 Invalid number and escape regions retain confirmed leaves
 :cst
 ==================
 [0x12,"\u12G"]
 ---
+
 0:0  - 0:14   json_text
 0:0  - 0:14     value
 0:0  - 0:14       array
@@ -184,28 +145,64 @@ Invalid number and escape regions retain confirmed leaves
 0:10 - 0:11                     hexdig `2`
 0:12 - 0:13             "\""
 0:13 - 0:14         "]"
+
 ==================
 Empty document requires a root value
 :cst
 ==================
 
 ---
+
 0:0 - 0:0   json_text
 0:0 - 0:0     issue: syntax_issue
 0:0 - 0:0       incomplete_syntax
 0:0 - 0:0         missing_value
 
 ==================
-Whitespace-only document
+Initial BOM and UTF-8 leaves retain original byte positions
 :cst
 ==================
- 
-
+﻿{"é":"😀"}
 ---
-0:0 - 1:0   json_text
-1:0 - 1:0     issue: syntax_issue
-1:0 - 1:0       incomplete_syntax
-1:0 - 1:0         missing_value
+
+0:3  - 0:16   json_text
+0:3  - 0:16     value
+0:3  - 0:16       object
+0:3  - 0:4          "{"
+0:4  - 0:15         member
+0:4  - 0:8            name: string
+0:4  - 0:5              "\""
+0:5  - 0:7              char
+0:5  - 0:7                unescaped `é`
+0:7  - 0:8              "\""
+0:8  - 0:9            ":"
+0:9  - 0:15           value: value
+0:9  - 0:15             string
+0:9  - 0:10               "\""
+0:10 - 0:14               char
+0:10 - 0:14                 unescaped `😀`
+0:14 - 0:15               "\""
+0:15 - 0:16         "}"
+
+==================
+Noninitial BOM is not layout
+:cst
+==================
+ ﻿[]
+---
+
+0:0 - 0:6   json_text
+0:1 - 0:4     value
+0:1 - 0:4       issue: syntax_issue
+0:1 - 0:4         invalid_syntax
+0:1 - 0:4           invalid_value `﻿`
+0:4 - 0:6     issue: syntax_issue
+0:4 - 0:6       invalid_syntax
+0:4 - 0:6         unexpected_value
+0:4 - 0:6           value
+0:4 - 0:6             array
+0:4 - 0:5               "["
+0:5 - 0:6               "]"
 
 ==================
 BOM alone requires a value
@@ -213,6 +210,7 @@ BOM alone requires a value
 ==================
 ﻿
 ---
+
 0:3 - 0:3   json_text
 0:3 - 0:3     issue: syntax_issue
 0:3 - 0:3       incomplete_syntax
@@ -224,6 +222,7 @@ Only one initial BOM is excluded
 ==================
 ﻿﻿[]
 ---
+
 0:3 - 0:8   json_text
 0:3 - 0:6     value
 0:3 - 0:6       issue: syntax_issue
@@ -236,3 +235,16 @@ Only one initial BOM is excluded
 0:6 - 0:8             array
 0:6 - 0:7               "["
 0:7 - 0:8               "]"
+
+==================
+Whitespace-only document
+:cst
+==================
+ 
+
+---
+
+0:0 - 1:0   json_text
+1:0 - 1:0     issue: syntax_issue
+1:0 - 1:0       incomplete_syntax
+1:0 - 1:0         missing_value

@@ -22,8 +22,8 @@ npm test
 
 ## Specifications
 
-- [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html)
 - [ECMA-404, second edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/)
+- [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html)
 
 ## License
 

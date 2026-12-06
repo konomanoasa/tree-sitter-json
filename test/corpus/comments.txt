@@ -5,6 +5,7 @@ Extensions are syntax issues: "// comment\n1"
 // comment
 1
 ---
+
 0:0  - 1:1    json_text
 0:0  - 0:2      value
 0:0  - 0:2        issue: syntax_issue
@@ -31,6 +32,7 @@ Extensions are syntax issues: "/* comment */1"
 ==================
 /* comment */1
 ---
+
 0:0  - 0:14   json_text
 0:0  - 0:2      value
 0:0  - 0:2        issue: syntax_issue

@@ -3,15 +3,23 @@ Object members, fields, strings and literals
 ==================
 {"a": [true, false, null], "": {}}
 ---
+
 (json_text
   (value
     (object
       (member
-        name: (string (char (unescaped)))
-        value: (value (array (value) (value) (value))))
+        name: (string
+          (char
+            (unescaped)))
+        value: (value
+          (array
+            (value)
+            (value)
+            (value))))
       (member
         name: (string)
-        value: (value (object))))))
+        value: (value
+          (object))))))
 
 ==================
 Named members and nesting
@@ -19,6 +27,7 @@ Named members and nesting
 ==================
 {"a":[1,{"b":false}],"c":null}
 ---
+
 0:0  - 0:30   json_text
 0:0  - 0:30     value
 0:0  - 0:30       object
@@ -65,11 +74,187 @@ Named members and nesting
 0:29 - 0:30         "}"
 
 ==================
+Member recovery preserves normal values: {"a":"b:c"}
+:cst
+==================
+{"a":"b:c"}
+---
+
+0:0  - 0:11   json_text
+0:0  - 0:11     value
+0:0  - 0:11       object
+0:0  - 0:1          "{"
+0:1  - 0:10         member
+0:1  - 0:4            name: string
+0:1  - 0:2              "\""
+0:2  - 0:3              char
+0:2  - 0:3                unescaped `a`
+0:3  - 0:4              "\""
+0:4  - 0:5            ":"
+0:5  - 0:10           value: value
+0:5  - 0:10             string
+0:5  - 0:6                "\""
+0:6  - 0:7                char
+0:6  - 0:7                  unescaped `b`
+0:7  - 0:8                char
+0:7  - 0:8                  unescaped `:`
+0:8  - 0:9                char
+0:8  - 0:9                  unescaped `c`
+0:9  - 0:10               "\""
+0:10 - 0:11         "}"
+
+==================
+Member recovery preserves normal values: {"a":"b\":c"}
+:cst
+==================
+{"a":"b\":c"}
+---
+
+0:0  - 0:13   json_text
+0:0  - 0:13     value
+0:0  - 0:13       object
+0:0  - 0:1          "{"
+0:1  - 0:12         member
+0:1  - 0:4            name: string
+0:1  - 0:2              "\""
+0:2  - 0:3              char
+0:2  - 0:3                unescaped `a`
+0:3  - 0:4              "\""
+0:4  - 0:5            ":"
+0:5  - 0:12           value: value
+0:5  - 0:12             string
+0:5  - 0:6                "\""
+0:6  - 0:7                char
+0:6  - 0:7                  unescaped `b`
+0:7  - 0:9                char
+0:7  - 0:8                  "\\"
+0:8  - 0:9                  "\""
+0:9  - 0:10               char
+0:9  - 0:10                 unescaped `:`
+0:10 - 0:11               char
+0:10 - 0:11                 unescaped `c`
+0:11 - 0:12               "\""
+0:12 - 0:13         "}"
+
+==================
+Member recovery preserves normal values: {"a":{"b":1}}
+:cst
+==================
+{"a":{"b":1}}
+---
+
+0:0  - 0:13   json_text
+0:0  - 0:13     value
+0:0  - 0:13       object
+0:0  - 0:1          "{"
+0:1  - 0:12         member
+0:1  - 0:4            name: string
+0:1  - 0:2              "\""
+0:2  - 0:3              char
+0:2  - 0:3                unescaped `a`
+0:3  - 0:4              "\""
+0:4  - 0:5            ":"
+0:5  - 0:12           value: value
+0:5  - 0:12             object
+0:5  - 0:6                "{"
+0:6  - 0:11               member
+0:6  - 0:9                  name: string
+0:6  - 0:7                    "\""
+0:7  - 0:8                    char
+0:7  - 0:8                      unescaped `b`
+0:8  - 0:9                    "\""
+0:9  - 0:10                 ":"
+0:10 - 0:11                 value: value
+0:10 - 0:11                   number
+0:10 - 0:11                     int
+0:10 - 0:11                       digit1_9 `1`
+0:11 - 0:12               "}"
+0:12 - 0:13         "}"
+
+==================
+Member recovery preserves normal values: {"a":[{"b":1}]}
+:cst
+==================
+{"a":[{"b":1}]}
+---
+
+0:0  - 0:15   json_text
+0:0  - 0:15     value
+0:0  - 0:15       object
+0:0  - 0:1          "{"
+0:1  - 0:14         member
+0:1  - 0:4            name: string
+0:1  - 0:2              "\""
+0:2  - 0:3              char
+0:2  - 0:3                unescaped `a`
+0:3  - 0:4              "\""
+0:4  - 0:5            ":"
+0:5  - 0:14           value: value
+0:5  - 0:14             array
+0:5  - 0:6                "["
+0:6  - 0:13               value
+0:6  - 0:13                 object
+0:6  - 0:7                    "{"
+0:7  - 0:12                   member
+0:7  - 0:10                     name: string
+0:7  - 0:8                        "\""
+0:8  - 0:9                        char
+0:8  - 0:9                          unescaped `b`
+0:9  - 0:10                       "\""
+0:10 - 0:11                     ":"
+0:11 - 0:12                     value: value
+0:11 - 0:12                       number
+0:11 - 0:12                         int
+0:11 - 0:12                           digit1_9 `1`
+0:12 - 0:13                   "}"
+0:13 - 0:14               "]"
+0:14 - 0:15         "}"
+
+==================
+Member recovery preserves normal values: {"a":"b","c":1}
+:cst
+==================
+{"a":"b","c":1}
+---
+
+0:0  - 0:15   json_text
+0:0  - 0:15     value
+0:0  - 0:15       object
+0:0  - 0:1          "{"
+0:1  - 0:8          member
+0:1  - 0:4            name: string
+0:1  - 0:2              "\""
+0:2  - 0:3              char
+0:2  - 0:3                unescaped `a`
+0:3  - 0:4              "\""
+0:4  - 0:5            ":"
+0:5  - 0:8            value: value
+0:5  - 0:8              string
+0:5  - 0:6                "\""
+0:6  - 0:7                char
+0:6  - 0:7                  unescaped `b`
+0:7  - 0:8                "\""
+0:8  - 0:9          ","
+0:9  - 0:14         member
+0:9  - 0:12           name: string
+0:9  - 0:10             "\""
+0:10 - 0:11             char
+0:10 - 0:11               unescaped `c`
+0:11 - 0:12             "\""
+0:12 - 0:13           ":"
+0:13 - 0:14           value: value
+0:13 - 0:14             number
+0:13 - 0:14               int
+0:13 - 0:14                 digit1_9 `1`
+0:14 - 0:15         "}"
+
+==================
 Empty strings and duplicate names
 :cst
 ==================
 {"":0,"a":1,"a":2}
 ---
+
 0:0  - 0:18   json_text
 0:0  - 0:18     value
 0:0  - 0:18       object
@@ -110,195 +295,42 @@ Empty strings and duplicate names
 0:17 - 0:18         "}"
 
 ==================
-Member recovery preserves normal values: {"a":"b:c"}
-:cst
-==================
-{"a":"b:c"}
----
-0:0  - 0:11   json_text
-0:0  - 0:11     value
-0:0  - 0:11       object
-0:0  - 0:1          "{"
-0:1  - 0:10         member
-0:1  - 0:4            name: string
-0:1  - 0:2              "\""
-0:2  - 0:3              char
-0:2  - 0:3                unescaped `a`
-0:3  - 0:4              "\""
-0:4  - 0:5            ":"
-0:5  - 0:10           value: value
-0:5  - 0:10             string
-0:5  - 0:6                "\""
-0:6  - 0:7                char
-0:6  - 0:7                  unescaped `b`
-0:7  - 0:8                char
-0:7  - 0:8                  unescaped `:`
-0:8  - 0:9                char
-0:8  - 0:9                  unescaped `c`
-0:9  - 0:10               "\""
-0:10 - 0:11         "}"
-
-==================
-Member recovery preserves normal values: {"a":"b\":c"}
-:cst
-==================
-{"a":"b\":c"}
----
-0:0  - 0:13   json_text
-0:0  - 0:13     value
-0:0  - 0:13       object
-0:0  - 0:1          "{"
-0:1  - 0:12         member
-0:1  - 0:4            name: string
-0:1  - 0:2              "\""
-0:2  - 0:3              char
-0:2  - 0:3                unescaped `a`
-0:3  - 0:4              "\""
-0:4  - 0:5            ":"
-0:5  - 0:12           value: value
-0:5  - 0:12             string
-0:5  - 0:6                "\""
-0:6  - 0:7                char
-0:6  - 0:7                  unescaped `b`
-0:7  - 0:9                char
-0:7  - 0:8                  "\\"
-0:8  - 0:9                  "\""
-0:9  - 0:10               char
-0:9  - 0:10                 unescaped `:`
-0:10 - 0:11               char
-0:10 - 0:11                 unescaped `c`
-0:11 - 0:12               "\""
-0:12 - 0:13         "}"
-
-==================
-Member recovery preserves normal values: {"a":{"b":1}}
-:cst
-==================
-{"a":{"b":1}}
----
-0:0  - 0:13   json_text
-0:0  - 0:13     value
-0:0  - 0:13       object
-0:0  - 0:1          "{"
-0:1  - 0:12         member
-0:1  - 0:4            name: string
-0:1  - 0:2              "\""
-0:2  - 0:3              char
-0:2  - 0:3                unescaped `a`
-0:3  - 0:4              "\""
-0:4  - 0:5            ":"
-0:5  - 0:12           value: value
-0:5  - 0:12             object
-0:5  - 0:6                "{"
-0:6  - 0:11               member
-0:6  - 0:9                  name: string
-0:6  - 0:7                    "\""
-0:7  - 0:8                    char
-0:7  - 0:8                      unescaped `b`
-0:8  - 0:9                    "\""
-0:9  - 0:10                 ":"
-0:10 - 0:11                 value: value
-0:10 - 0:11                   number
-0:10 - 0:11                     int
-0:10 - 0:11                       digit1_9 `1`
-0:11 - 0:12               "}"
-0:12 - 0:13         "}"
-
-==================
-Member recovery preserves normal values: {"a":[{"b":1}]}
-:cst
-==================
-{"a":[{"b":1}]}
----
-0:0  - 0:15   json_text
-0:0  - 0:15     value
-0:0  - 0:15       object
-0:0  - 0:1          "{"
-0:1  - 0:14         member
-0:1  - 0:4            name: string
-0:1  - 0:2              "\""
-0:2  - 0:3              char
-0:2  - 0:3                unescaped `a`
-0:3  - 0:4              "\""
-0:4  - 0:5            ":"
-0:5  - 0:14           value: value
-0:5  - 0:14             array
-0:5  - 0:6                "["
-0:6  - 0:13               value
-0:6  - 0:13                 object
-0:6  - 0:7                    "{"
-0:7  - 0:12                   member
-0:7  - 0:10                     name: string
-0:7  - 0:8                        "\""
-0:8  - 0:9                        char
-0:8  - 0:9                          unescaped `b`
-0:9  - 0:10                       "\""
-0:10 - 0:11                     ":"
-0:11 - 0:12                     value: value
-0:11 - 0:12                       number
-0:11 - 0:12                         int
-0:11 - 0:12                           digit1_9 `1`
-0:12 - 0:13                   "}"
-0:13 - 0:14               "]"
-0:14 - 0:15         "}"
-
-==================
-Member recovery preserves normal values: {"a":"b","c":1}
-:cst
-==================
-{"a":"b","c":1}
----
-0:0  - 0:15   json_text
-0:0  - 0:15     value
-0:0  - 0:15       object
-0:0  - 0:1          "{"
-0:1  - 0:8          member
-0:1  - 0:4            name: string
-0:1  - 0:2              "\""
-0:2  - 0:3              char
-0:2  - 0:3                unescaped `a`
-0:3  - 0:4              "\""
-0:4  - 0:5            ":"
-0:5  - 0:8            value: value
-0:5  - 0:8              string
-0:5  - 0:6                "\""
-0:6  - 0:7                char
-0:6  - 0:7                  unescaped `b`
-0:7  - 0:8                "\""
-0:8  - 0:9          ","
-0:9  - 0:14         member
-0:9  - 0:12           name: string
-0:9  - 0:10             "\""
-0:10 - 0:11             char
-0:10 - 0:11               unescaped `c`
-0:11 - 0:12             "\""
-0:12 - 0:13           ":"
-0:13 - 0:14           value: value
-0:13 - 0:14             number
-0:13 - 0:14               int
-0:13 - 0:14                 digit1_9 `1`
-0:14 - 0:15         "}"
-
-==================
 Missing separators retain later values and members
 ==================
 {"a": [1 true] "b" 2}
 ---
+
 (json_text
   (value
     (object
       (member
-        name: (string (char (unescaped)))
+        name: (string
+          (char
+            (unescaped)))
         value: (value
           (array
-            (value (number (int (digit1_9))))
-            issue: (syntax_issue (invalid_syntax (missing_value_separator)))
+            (value
+              (number
+                (int
+                  (digit1_9))))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_value_separator)))
             (value))))
-      issue: (syntax_issue (invalid_syntax (missing_value_separator)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_value_separator)))
       (member
-        name: (string (char (unescaped)))
-        issue: (syntax_issue (invalid_syntax (missing_name_separator)))
-        value: (value (number (int (digit1_9))))))))
+        name: (string
+          (char
+            (unescaped)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_name_separator)))
+        value: (value
+          (number
+            (int
+              (digit1_9))))))))
 
 ==================
 Missing member values preserve the following names and colons
@@ -306,53 +338,112 @@ Missing member values preserve the following names and colons
 [{"a":
 "b":1},{"a" "b":1},{"a": 1:2}]
 ---
+
 (json_text
   (value
     (array
       (value
         (object
-          (member name: (string (char (unescaped)))
-            issue: (syntax_issue (invalid_syntax (missing_value))))
-          issue: (syntax_issue (invalid_syntax (missing_value_separator)))
-          (member name: (string (char (unescaped)))
-            value: (value (number (int (digit1_9)))))))
-      (value
-        (object
-          (member name: (string (char (unescaped)))
-            issue: (syntax_issue (invalid_syntax (missing_name_separator)))
-            issue: (syntax_issue (invalid_syntax (missing_value))))
-          issue: (syntax_issue (invalid_syntax (missing_value_separator)))
-          (member name: (string (char (unescaped)))
-            value: (value (number (int (digit1_9)))))))
-      (value
-        (object
-          (member name: (string (char (unescaped)))
-            issue: (syntax_issue (invalid_syntax (missing_value))))
-          issue: (syntax_issue (invalid_syntax (missing_value_separator)))
           (member
-            issue: (syntax_issue (invalid_syntax (invalid_member_name
-              (value (number (int (digit1_9)))))))
-            value: (value (number (int (digit1_9))))))))))
+            name: (string
+              (char
+                (unescaped)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_value))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_value_separator)))
+          (member
+            name: (string
+              (char
+                (unescaped)))
+            value: (value
+              (number
+                (int
+                  (digit1_9)))))))
+      (value
+        (object
+          (member
+            name: (string
+              (char
+                (unescaped)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_name_separator)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_value))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_value_separator)))
+          (member
+            name: (string
+              (char
+                (unescaped)))
+            value: (value
+              (number
+                (int
+                  (digit1_9)))))))
+      (value
+        (object
+          (member
+            name: (string
+              (char
+                (unescaped)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_value))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_value_separator)))
+          (member
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_member_name
+                  (value
+                    (number
+                      (int
+                        (digit1_9)))))))
+            value: (value
+              (number
+                (int
+                  (digit1_9))))))))))
 
 ==================
 Invalid names keep structured values
 ==================
 {true: 1, []: null, raw: false, tru: true}
 ---
+
 (json_text
   (value
     (object
       (member
-        issue: (syntax_issue (invalid_syntax (invalid_member_name (value))))
-        value: (value (number (int (digit1_9)))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_member_name
+              (value))))
+        value: (value
+          (number
+            (int
+              (digit1_9)))))
       (member
-        issue: (syntax_issue (invalid_syntax (invalid_member_name (value (array)))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_member_name
+              (value
+                (array)))))
         value: (value))
       (member
-        issue: (syntax_issue (invalid_syntax (invalid_member_name)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_member_name)))
         value: (value))
       (member
-        issue: (syntax_issue (invalid_syntax (invalid_member_name)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_member_name)))
         value: (value)))))
 
 ==================
@@ -360,29 +451,53 @@ Unexpected values retain their normal structures
 ==================
 {1} []
 ---
+
 (json_text
   (value
     (object
       issue: (syntax_issue
         (invalid_syntax
-          (unexpected_value (value (number (int (digit1_9)))))))))
-  issue: (syntax_issue (invalid_syntax (unexpected_value (value (array))))))
+          (unexpected_value
+            (value
+              (number
+                (int
+                  (digit1_9)))))))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (unexpected_value
+        (value
+          (array))))))
 
 ==================
 Colon after a container value starts another member with missing comma and name
 ==================
 {"a":[1] :2}
 ---
+
 (json_text
   (value
     (object
       (member
-        name: (string (char (unescaped)))
-        value: (value (array (value (number (int (digit1_9)))))))
-      issue: (syntax_issue (invalid_syntax (missing_value_separator)))
+        name: (string
+          (char
+            (unescaped)))
+        value: (value
+          (array
+            (value
+              (number
+                (int
+                  (digit1_9)))))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_value_separator)))
       (member
-        issue: (syntax_issue (invalid_syntax (missing_member_name)))
-        value: (value (number (int (digit1_9))))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_member_name)))
+        value: (value
+          (number
+            (int
+              (digit1_9))))))))
 
 ==================
 Member value before closing
@@ -390,6 +505,7 @@ Member value before closing
 ==================
 {"a":}
 ---
+
 0:0 - 0:6   json_text
 0:0 - 0:6     value
 0:0 - 0:6       object
@@ -412,6 +528,7 @@ Missing colon
 ==================
 {"a" 1}
 ---
+
 0:0 - 0:7   json_text
 0:0 - 0:7     value
 0:0 - 0:7       object
@@ -437,6 +554,7 @@ Missing name
 ==================
 {:1}
 ---
+
 0:0 - 0:4   json_text
 0:0 - 0:4     value
 0:0 - 0:4       object
@@ -458,6 +576,7 @@ Missing object comma
 ==================
 {"a":1 "b":2}
 ---
+
 0:0  - 0:13   json_text
 0:0  - 0:13     value
 0:0  - 0:13       object
@@ -495,6 +614,7 @@ Ancestor object closing
 ==================
 {"a":[1}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -524,6 +644,7 @@ Stray array closing inside object
 ==================
 {"a":1]}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -550,6 +671,7 @@ Unquoted member name
 ==================
 {foo:1}
 ---
+
 0:0 - 0:7   json_text
 0:0 - 0:7     value
 0:0 - 0:7       object
@@ -571,6 +693,7 @@ NUL stays inside an unquoted member name
 ==================
 {foo :1}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -592,6 +715,7 @@ Control between an unquoted member name and its colon
 ==================
 {foo :2}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -616,6 +740,7 @@ Numeric member name
 ==================
 {1:2}
 ---
+
 0:0 - 0:5   json_text
 0:0 - 0:5     value
 0:0 - 0:5       object
@@ -641,6 +766,7 @@ Boolean member names keep their value structure
 ==================
 {true:1}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -664,6 +790,7 @@ Null member names keep their value structure
 ==================
 {null:1}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -687,6 +814,7 @@ Array member names keep their value structure
 ==================
 {[]:1}
 ---
+
 0:0 - 0:6   json_text
 0:0 - 0:6     value
 0:0 - 0:6       object
@@ -712,6 +840,7 @@ Object member names keep their value structure
 ==================
 {{}:1}
 ---
+
 0:0 - 0:6   json_text
 0:0 - 0:6     value
 0:0 - 0:6       object
@@ -737,6 +866,7 @@ Object value without a member
 ==================
 {1}
 ---
+
 0:0 - 0:3   json_text
 0:0 - 0:3     value
 0:0 - 0:3       object
@@ -756,6 +886,7 @@ Independent missing member components before closing
 ==================
 {"a"}
 ---
+
 0:0 - 0:5   json_text
 0:0 - 0:5     value
 0:0 - 0:5       object
@@ -780,6 +911,7 @@ Member control before a value
 ==================
 {"a": true}
 ---
+
 0:0  - 0:11   json_text
 0:0  - 0:11     value
 0:0  - 0:11       object
@@ -804,6 +936,7 @@ Closing after a nonstring value closes the object before a colon
 ==================
 {1 }:
 ---
+
 0:0 - 0:5   json_text
 0:0 - 0:4     value
 0:0 - 0:4       object
@@ -826,6 +959,7 @@ Comma after a nonstring value separates it from a colon
 ==================
 {1 , :2}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -855,6 +989,7 @@ Stray closing between a nonstring value and a colon stays in the object
 ==================
 {1 ]:2}
 ---
+
 0:0 - 0:7   json_text
 0:0 - 0:7     value
 0:0 - 0:7       object
@@ -889,6 +1024,7 @@ Adjacent forbidden member layout characters form one issue
 ==================
 {"a":1}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -915,6 +1051,7 @@ Object members survive a stray closing after a comma
 ==================
 {"a":1,] "b":2}
 ---
+
 0:0  - 0:15   json_text
 0:0  - 0:15     value
 0:0  - 0:15       object
@@ -953,6 +1090,7 @@ Control after an object value does not turn it into a member name
 ==================
 {[]  "a":1}
 ---
+
 0:0  - 0:11   json_text
 0:0  - 0:11     value
 0:0  - 0:11       object
@@ -989,6 +1127,7 @@ Colon confirms a nonstring member name across a control
 ==================
 {[] :1}
 ---
+
 0:0 - 0:7   json_text
 0:0 - 0:7     value
 0:0 - 0:7       object
@@ -1018,6 +1157,7 @@ Member recovery preserves a quoted name after a newline
 {"a":
 "b":1}
 ---
+
 0:0 - 1:6   json_text
 0:0 - 1:6     value
 0:0 - 1:6       object
@@ -1054,6 +1194,7 @@ Member recovery preserves a quoted name after a missing colon
 ==================
 {"a" "b":1}
 ---
+
 0:0  - 0:11   json_text
 0:0  - 0:11     value
 0:0  - 0:11       object
@@ -1092,6 +1233,7 @@ Member recovery preserves a numeric name
 ==================
 {"a": 1:2}
 ---
+
 0:0  - 0:10   json_text
 0:0  - 0:10     value
 0:0  - 0:10       object
@@ -1130,6 +1272,7 @@ Member recovery preserves a numeric name with layout before its colon
 ==================
 {"a":1 :2}
 ---
+
 0:0  - 0:10   json_text
 0:0  - 0:10     value
 0:0  - 0:10       object
@@ -1168,6 +1311,7 @@ Member recovery preserves a bare word name
 ==================
 {"a":foo:1}
 ---
+
 0:0  - 0:11   json_text
 0:0  - 0:11     value
 0:0  - 0:11       object
@@ -1202,6 +1346,7 @@ Member recovery preserves a name containing an escaped quote and colon
 ==================
 {"a":"b\":c":1}
 ---
+
 0:0  - 0:15   json_text
 0:0  - 0:15     value
 0:0  - 0:15       object
@@ -1245,6 +1390,7 @@ Member recovery preserves a literal name inside an array's object
 ==================
 [{"a":true:1}]
 ---
+
 0:0  - 0:14   json_text
 0:0  - 0:14     value
 0:0  - 0:14       array
@@ -1285,6 +1431,7 @@ Member lookahead stops at the next value or container boundary: {"a":"b" "c":1}
 ==================
 {"a":"b" "c":1}
 ---
+
 0:0  - 0:15   json_text
 0:0  - 0:15     value
 0:0  - 0:15       object
@@ -1324,6 +1471,7 @@ Member lookahead stops at the next value or container boundary: {"a":"b"}:1
 ==================
 {"a":"b"}:1
 ---
+
 0:0  - 0:11   json_text
 0:0  - 0:9      value
 0:0  - 0:9        object
@@ -1359,6 +1507,7 @@ Member lookahead stops at the next value or container boundary: {"a":["b"]:1}
 ==================
 {"a":["b"]:1}
 ---
+
 0:0  - 0:13   json_text
 0:0  - 0:13     value
 0:0  - 0:13       object
@@ -1400,6 +1549,7 @@ Member lookahead stops at the next value or container boundary: {"a":{"b":1}:2}
 ==================
 {"a":{"b":1}:2}
 ---
+
 0:0  - 0:15   json_text
 0:0  - 0:15     value
 0:0  - 0:15       object
@@ -1446,6 +1596,7 @@ A stray closing ends the member before a nameless member
 ==================
 {"a" ]:1}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -1485,6 +1636,7 @@ A stray closing ends the member before a named member
 ==================
 {"a" ] "b":1}
 ---
+
 0:0  - 0:13   json_text
 0:0  - 0:13     value
 0:0  - 0:13       object
@@ -1526,6 +1678,7 @@ A stray closing ends a member after its colon
 ==================
 {"a": ]:1}
 ---
+
 0:0  - 0:10   json_text
 0:0  - 0:10     value
 0:0  - 0:10       object
@@ -1563,6 +1716,7 @@ Member gaps precede missing syntax at a stray closing
 ==================
 {"a" ]:1}
 ---
+
 0:0  - 0:10   json_text
 0:0  - 0:10     value
 0:0  - 0:10       object
@@ -1605,6 +1759,7 @@ Empty object cannot have a comma
 ==================
 {,}
 ---
+
 0:0 - 0:3   json_text
 0:0 - 0:3     value
 0:0 - 0:3       object
@@ -1621,6 +1776,7 @@ Object trailing comma is an unexpected separator
 ==================
 {"a":1,}
 ---
+
 0:0 - 0:8   json_text
 0:0 - 0:8     value
 0:0 - 0:8       object
@@ -1648,6 +1804,7 @@ Object duplicate trailing comma
 ==================
 {"a":1,,}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -1679,6 +1836,7 @@ Ancestor object closing after an array comma
 ==================
 {"a":[1,}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -1712,6 +1870,7 @@ Object closing after a comma and a control
 ==================
 {"a":1,}
 ---
+
 0:0 - 0:9   json_text
 0:0 - 0:9     value
 0:0 - 0:9       object
@@ -1742,6 +1901,7 @@ Member value at EOF
 ==================
 {"a":
 ---
+
 0:0 - 0:5   json_text
 0:0 - 0:5     value
 0:0 - 0:5       object
@@ -1766,6 +1926,7 @@ Independent missing member components at EOF
 ==================
 {"a"
 ---
+
 0:0 - 0:4   json_text
 0:0 - 0:4     value
 0:0 - 0:4       object
@@ -1792,6 +1953,7 @@ Object comma at EOF
 ==================
 {"a":1,
 ---
+
 0:0 - 0:7   json_text
 0:0 - 0:7     value
 0:0 - 0:7       object
@@ -1821,18 +1983,32 @@ Missing string quote before newline preserves the next member
 {"a":"open
 ,"b":2}
 ---
+
 (json_text
   (value
     (object
       (member
-        name: (string (char (unescaped)))
+        name: (string
+          (char
+            (unescaped)))
         value: (value
           (string
-            (char (unescaped))
-            (char (unescaped))
-            (char (unescaped))
-            (char (unescaped))
-            issue: (syntax_issue (invalid_syntax (missing_string_close))))))
+            (char
+              (unescaped))
+            (char
+              (unescaped))
+            (char
+              (unescaped))
+            (char
+              (unescaped))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_string_close))))))
       (member
-        name: (string (char (unescaped)))
-        value: (value (number (int (digit1_9))))))))
+        name: (string
+          (char
+            (unescaped)))
+        value: (value
+          (number
+            (int
+              (digit1_9))))))))

@@ -7,8 +7,10 @@
       "scope": "source.json",
       "path": ".",
       "file-types": ["json"],
-      "injection-regex": "^json$",
-      "highlights": "queries/highlights.scm"
+      "highlights": "queries/highlights.scm",
+      "external-files": [
+        "src/tokens.h"
+      ]
     }
   ],
   "metadata": {
