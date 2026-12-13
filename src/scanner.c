@@ -400,7 +400,6 @@ static inline bool scan(TSLexer *l, const bool *v) {
   const int32_t c = l->lookahead;
   if (c == '\\' && v[ESCAPE_START]) return scan_escape_start(l, v);
   if (c == ',' && (v[COMMA] || v[EXTRA_COMMA])) return scan_comma(l, v);
-  // Failure must leave input untouched.
   return scan_member_value_start(l, v) ||
     scan_decode_errors(l, v) ||
     scan_word_tail(l, v) ||

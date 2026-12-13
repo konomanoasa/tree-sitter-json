@@ -15,8 +15,8 @@
   ],
   "metadata": {
     "version": "0.7.0",
-    "license": "MIT",
     "description": "Tree-sitter grammar for JSON.",
+    "license": "MIT",
     "links": {
       "repository": "https://github.com/konomanoasa/tree-sitter-json"
     }
