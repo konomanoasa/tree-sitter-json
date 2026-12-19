@@ -5,7 +5,8 @@
 [![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-json)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-json)
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-json)](https://pypi.org/project/konomanoasa-tree-sitter-json/)
 
-[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for JSON.
+[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
+JavaScript Object Notation.
 
 ## Installation
 
@@ -22,7 +23,7 @@ npm test
 
 ## Specifications
 
-- [ECMA-404, second edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/)
+- [ECMA-404, third edition](https://ecma-international.org/wp-content/uploads/ECMA-404_3rd_edition_december_2026.pdf)
 - [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html)
 
 ## License

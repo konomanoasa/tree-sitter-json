@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -12,26 +11,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
-import { packageName, root, tokenName } from "./tree-sitter.js";
+import { root, tokenName } from "./tree-sitter.js";
 
-const tokenCount = "TOKEN_COUNT";
-
+const warnings = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
+const contract = "test/scanner.test.c";
+const sources = ["src/scanner.c", contract];
 const commandTimeoutMs = 60_000;
 const diagnosticTimeoutMs = 180_000;
 const commandOutputLimitBytes = 64 * 1024 * 1024;
-
-const warningArguments = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
-const scannerContract = join(root, "test", "scanner.test.c");
-
-const variants = [
-  {
-    name: "json",
-    includeDirectory: join(root, "src"),
-    source: join(root, "src", "scanner.c"),
-    headers: [],
-    contractArguments: [],
-  },
-];
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -130,64 +117,27 @@ function llvmCommands() {
   };
 }
 
-function checkExternalTokenOrder(clang, compilerArguments, variant, directory) {
+function checkExternalTokenOrder(clang, directory) {
   const grammar = JSON.parse(
-    readFileSync(join(variant.includeDirectory, "grammar.json"), "utf8"),
+    readFileSync(join(root, "src/grammar.json"), "utf8"),
   );
   const assertions = grammar.externals.map(
     (external, index) =>
       `typedef char external_${index}[${tokenName(external)} == ${index} ? 1 : -1];`,
   );
   assertions.push(
-    `typedef char external_count[${tokenCount} == ${grammar.externals.length} ? 1 : -1];`,
+    `typedef char external_count[TOKEN_COUNT == ${grammar.externals.length} ? 1 : -1];`,
   );
-  const source = join(directory, `scanner-indices-${variant.name}.c`);
-  writeFileSync(
-    source,
-    `#include ${JSON.stringify(variant.source.replaceAll("\\", "/"))}\n${assertions.join("\n")}\n`,
-  );
-  run(clang, [...compilerArguments, "-fsyntax-only", source]);
-}
-
-function checkDiagnostics(clang, clangd, directory) {
-  for (const variant of variants) {
-    const databaseDirectory = join(directory, variant.name);
-    mkdirSync(databaseDirectory);
-    const sources = [variant.source, ...variant.headers, scannerContract];
-    const commands = sources.map((source) => ({
-      arguments: [
-        clang,
-        "-std=c17",
-        source.endsWith(".h") ? "-xc-header" : "-xc",
-        "-I",
-        variant.includeDirectory,
-        ...warningArguments,
-        ...(source === variant.source ? [] : variant.contractArguments),
-        "-fsyntax-only",
-        source,
-      ],
-      directory: root,
-      file: source,
-    }));
-    writeFileSync(
-      join(databaseDirectory, "compile_commands.json"),
-      `${JSON.stringify(commands)}\n`,
-    );
-    for (const source of sources) {
-      process.stdout.write(`clangd: ${variant.name}: ${source}\n`);
-      run(
-        clangd,
-        [
-          "--enable-config=false",
-          "--log=error",
-          "--tweaks=",
-          `--compile-commands-dir=${databaseDirectory}`,
-          `--check=${source}`,
-        ],
-        { timeout: diagnosticTimeoutMs },
-      );
-    }
-  }
+  const path = join(directory, "token-order.c");
+  writeFileSync(path, ['#include "tokens.h"', ...assertions, ""].join("\n"));
+  for (const standard of ["c99", "c17"])
+    run(clang, [
+      `-std=${standard}`,
+      ...warnings,
+      "-Isrc",
+      "-fsyntax-only",
+      path,
+    ]);
 }
 
 function main(args) {
@@ -200,18 +150,15 @@ function main(args) {
       "Usage: node scripts/check-c.js [--write | --test | --sanitize]",
     );
   }
-  const sources = [
-    ...new Set([
-      ...variants.flatMap((variant) => variant.headers),
-      ...variants.map((variant) => variant.source),
-      scannerContract,
-    ]),
-  ];
-  const testing = ["--test", "--sanitize"].includes(args[0]);
+  const [mode] = args;
+  const testing = mode === "--test" || mode === "--sanitize";
   const { clang, clangd, clangFormat } = testing
     ? {
         clang: findExecutable(
-          process.env.CC ?? "cc",
+          process.env.CC ??
+            (process.platform === "darwin"
+              ? "/opt/homebrew/opt/llvm/bin/clang"
+              : "clang"),
           (process.env.PATH ?? "").split(delimiter),
         ),
         clangd: "",
@@ -225,59 +172,50 @@ function main(args) {
     throw new Error(
       "clang, clangd, and clang-format must use the same LLVM major version.",
     );
-
-  if (args[0] === "--write") {
+  if (mode === "--write") {
     run(clangFormat, ["-i", ...sources]);
     return;
   }
-  const sanitizerArguments =
-    args[0] === "--sanitize"
-      ? [
-          "-fsanitize=address,undefined",
-          "-fno-sanitize-recover=undefined",
-          "-fno-omit-frame-pointer",
-          "-g",
-        ]
-      : [];
-  const directory = mkdtempSync(join(tmpdir(), `${packageName}-scanner-`));
+  const directory = mkdtempSync(join(tmpdir(), "json-scanner-"));
   try {
-    if (!testing) {
-      checkDiagnostics(clang, clangd, directory);
+    if (!mode) {
+      for (const source of sources)
+        run(clangd, ["--log=error", "--tweaks=", `--check=${source}`], {
+          timeout: diagnosticTimeoutMs,
+        });
       run(clangFormat, ["--dry-run", "--Werror", ...sources]);
       return;
     }
+    checkExternalTokenOrder(clang, directory);
+    const sanitizer =
+      mode === "--sanitize"
+        ? [
+            "-O1",
+            "-g",
+            "-fsanitize=address,undefined",
+            "-fno-omit-frame-pointer",
+            "-fno-sanitize-recover=all",
+          ]
+        : [];
+    const binary = join(
+      directory,
+      process.platform === "win32" ? "scanner.exe" : "scanner",
+    );
     for (const standard of ["c99", "c17"]) {
-      for (const variant of variants) {
-        const compilerArguments = [
-          ...sanitizerArguments,
-          `-std=${standard}`,
-          "-I",
-          variant.includeDirectory,
-        ];
-        checkExternalTokenOrder(clang, compilerArguments, variant, directory);
-        const suffix = process.platform === "win32" ? ".exe" : "";
-        const binary = join(
-          directory,
-          `scanner-${variant.name}-${standard}${suffix}`,
-        );
-        run(clang, [
-          ...compilerArguments,
-          ...variant.contractArguments,
-          scannerContract,
-          "-o",
-          binary,
-        ]);
-        run(binary, []);
-        process.stdout.write(
-          `${variant.name}: scanner tests passed (${standard.toUpperCase()})\n`,
-        );
-      }
+      run(clang, [
+        `-std=${standard}`,
+        ...warnings,
+        ...sanitizer,
+        contract,
+        "-o",
+        binary,
+      ]);
+      run(binary, []);
     }
   } finally {
-    rmSync(directory, { force: true, recursive: true });
+    rmSync(directory, { recursive: true, force: true });
   }
 }
-
 try {
   main(process.argv.slice(2));
 } catch (error) {

@@ -43,9 +43,20 @@ test("npm metadata matches the grammar and license", {
       `${pkg.license} License`,
     ),
   );
-  assert.equal(configuration.grammars.length, 1);
-  assert.equal(configuration.grammars[0].name, "json");
-  assert.deepEqual(configuration.grammars[0]["file-types"], ["json"]);
+});
+
+test("Grammar names, scopes, paths and file types match the supported languages", () => {
+  assert.deepEqual(
+    configuration.grammars.map(
+      ({ name, scope, path, "file-types": fileTypes }) => [
+        name,
+        scope,
+        path,
+        fileTypes,
+      ],
+    ),
+    [["json", "source.json", ".", ["json"]]],
+  );
 });
 
 function checkGenerated(directory, expectedStatus) {
