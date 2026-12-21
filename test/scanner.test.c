@@ -105,6 +105,19 @@ static void test_escape_lookahead_preserves_the_token_start(void) {
   assert(mock.mark == 0);
 }
 
+static void test_unicode_digits_stop_before_hexadecimal_string_text(void) {
+  const int32_t input[] = {'0', '0', '4', '1', 'a', 'b', '\\'};
+  struct MockLexer mock;
+  init_mock_lexer(&mock, input, COUNT(input));
+  bool valid[TOKEN_COUNT] = {[HEXDIG] = true};
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, valid));
+  assert(mock.lexer.result_symbol == HEXDIG && mock.mark == 4);
+  valid[HEXDIG] = false;
+  valid[UNESCAPED] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, valid));
+  assert(mock.lexer.result_symbol == UNESCAPED && mock.mark == 6);
+}
+
 static void test_comma_token_excludes_layout_and_later_commas(void) {
   const int32_t input[] = {',', ' ', ',', '\n', ']'};
   const size_t input_length = COUNT(input);
@@ -139,6 +152,67 @@ static void test_literal_boundaries_and_prefixes(void) {
   assert(mock.mark == prefix_length);
 }
 
+static void test_split_surrogate_pairs_are_one_character(void) {
+  enum { HIGH = 0xd83d, LOW = 0xde00 };
+  const int32_t escaped[] = {HIGH, LOW, '"'};
+  struct MockLexer mock;
+  init_mock_lexer(&mock, escaped, COUNT(escaped));
+  bool valid[TOKEN_COUNT] = {false};
+  valid[BAD_ESCAPE_CHARACTER] = true;
+  valid[BAD_ESCAPE_END] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, valid));
+  assert(mock.lexer.result_symbol == BAD_ESCAPE_CHARACTER && mock.mark == 2);
+
+  const int32_t text[] = {'a', HIGH, LOW, 'b', '"'};
+  init_mock_lexer(&mock, text, COUNT(text));
+  bool string[TOKEN_COUNT] = {false};
+  string[UNESCAPED] = true;
+  string[INVALID_ENCODING] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, string));
+  assert(mock.lexer.result_symbol == UNESCAPED && mock.mark == 4);
+
+  const int32_t undecodable[] = {LOW, HIGH, LOW};
+  init_mock_lexer(&mock, undecodable, COUNT(undecodable));
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, string));
+  assert(mock.lexer.result_symbol == INVALID_ENCODING && mock.mark == 1);
+}
+
+static void test_lone_surrogates_are_decoding_failures(void) {
+  const int32_t text[] = {'a', 0xd800, 0xd800, 'b'};
+  struct MockLexer mock;
+  init_mock_lexer(&mock, text, COUNT(text));
+  bool string[TOKEN_COUNT] = {false};
+  string[UNESCAPED] = true;
+  string[INVALID_ENCODING] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, string));
+  assert(mock.lexer.result_symbol == UNESCAPED && mock.mark == 1);
+  init_mock_lexer(&mock, text + 1, COUNT(text) - 1);
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, string));
+  assert(mock.lexer.result_symbol == INVALID_ENCODING && mock.mark == 2);
+
+  const int32_t escape[] = {'\\', 0xdfff, '"'};
+  init_mock_lexer(&mock, escape, COUNT(escape));
+  bool escapes[TOKEN_COUNT] = {false};
+  escapes[ESCAPE_START] = true;
+  escapes[INVALID_ESCAPE_START] = true;
+  escapes[INCOMPLETE_ESCAPE_START] = true;
+  escapes[UNDECODABLE_ESCAPE_START] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, escapes));
+  assert(mock.lexer.result_symbol == UNDECODABLE_ESCAPE_START);
+  assert(mock.mark == 0);
+
+  const int32_t word[] = {'t', 'r', 0xd800, ']'};
+  init_mock_lexer(&mock, word, COUNT(word));
+  bool value[TOKEN_COUNT] = {false};
+  value[TRUE] = true;
+  value[INVALID_VALUE] = true;
+  value[UNDECODABLE_WORD_PREFIX] = true;
+  value[INVALID_WORD_PREFIX] = true;
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, value));
+  assert(mock.lexer.result_symbol == UNDECODABLE_WORD_PREFIX);
+  assert(mock.mark == 2);
+}
+
 static void test_nul_is_a_real_control_character_not_eof(void) {
   const int32_t input[] = {0};
   struct MockLexer mock;
@@ -155,8 +229,11 @@ int main(void) {
   test_stateless_lifecycle_and_serialization();
   test_eof_issues_do_not_consume_source();
   test_escape_lookahead_preserves_the_token_start();
+  test_unicode_digits_stop_before_hexadecimal_string_text();
   test_comma_token_excludes_layout_and_later_commas();
   test_literal_boundaries_and_prefixes();
+  test_split_surrogate_pairs_are_one_character();
+  test_lone_surrogates_are_decoding_failures();
   test_nul_is_a_real_control_character_not_eof();
   return 0;
 }

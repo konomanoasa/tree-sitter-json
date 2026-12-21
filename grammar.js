@@ -33,7 +33,7 @@ const tokens = [
   "number_end",
   "unescaped",
   "digit",
-  "digit1_9",
+  "integer_digits",
   "hexdig",
   "true",
   "false",
@@ -93,15 +93,9 @@ const gap = ($) =>
 const extraCommas = ($) => repeat(seq(issue($, "extra_comma"), gap($)));
 const digitItem = ($, part) =>
   choice(digit($), issue($, `invalid_${part}`), issue($, "invalid_encoding"));
+const escapePrefix = ($) => choice("\\", seq("\\u", optional(hexdig($))));
 const badEscape = ($) =>
-  seq(
-    "\\",
-    choice(
-      seq("u", repeat(hexdig($)), optional($._bad_escape_character)),
-      optional($._bad_escape_character),
-    ),
-    $._bad_escape_end,
-  );
+  seq(escapePrefix($), optional($._bad_escape_character), $._bad_escape_end);
 
 const containerContext = (kind, context) =>
   context === "root" || context === kind ? kind : "both";
@@ -291,27 +285,12 @@ export default grammar({
     char: ($) =>
       choice(
         alias($._unescaped, $.unescaped),
-        seq(
-          $._escape_start,
-          "\\",
-          choice(
-            '"',
-            "\\",
-            "/",
-            "b",
-            "f",
-            "n",
-            "r",
-            "t",
-            seq("u", ...Array.from({ length: 4 }, () => hexdig($))),
-          ),
-        ),
+        seq($._escape_start, choice(/\\["\\/bfnrt]/, seq("\\u", hexdig($)))),
         issue($, "invalid_escape"),
         issue($, "incomplete_escape"),
         seq(
           $._undecodable_escape_start,
-          "\\",
-          optional(seq("u", repeat(hexdig($)))),
+          escapePrefix($),
           issue($, "invalid_encoding"),
         ),
       ),
@@ -344,7 +323,7 @@ export default grammar({
             ),
           ),
         ),
-        seq(alias($._digit1_9, $.digit1_9), repeat(digitItem($, "int"))),
+        seq(alias($._integer_digits, $.digit), repeat(digitItem($, "int"))),
       ),
     frac: ($) =>
       seq(".", choice(repeat1(digitItem($, "frac")), absent($, "digits"))),

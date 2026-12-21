@@ -23,14 +23,14 @@ Duplicate and trailing commas are actual source
       (value
         (number
           (int
-            (digit1_9))))
+            (digit))))
       issue: (syntax_issue
         (invalid_syntax
           (unexpected_separator)))
       (value
         (number
           (int
-            (digit1_9))))
+            (digit))))
       issue: (syntax_issue
         (invalid_syntax
           (unexpected_separator))))))
@@ -49,14 +49,14 @@ Missing array comma
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:3 - 0:3         issue: syntax_issue
 0:3 - 0:3           invalid_syntax
 0:3 - 0:3             missing_value_separator
 0:3 - 0:4         value
 0:3 - 0:4           number
 0:3 - 0:4             int
-0:3 - 0:4               digit1_9 `2`
+0:3 - 0:4               digit `2`
 0:4 - 0:5         "]"
 
 ==================
@@ -83,7 +83,7 @@ Ancestor array closing
 0:6 - 0:7               value: value
 0:6 - 0:7                 number
 0:6 - 0:7                   int
-0:6 - 0:7                     digit1_9 `1`
+0:6 - 0:7                     digit `1`
 0:7 - 0:7             issue: syntax_issue
 0:7 - 0:7               invalid_syntax
 0:7 - 0:7                 missing_object_close
@@ -103,7 +103,7 @@ Stray object closing inside array
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             invalid_character `}`
@@ -131,7 +131,7 @@ Leading, duplicate and trailing array commas
 0:3  - 0:4          value
 0:3  - 0:4            number
 0:3  - 0:4              int
-0:3  - 0:4                digit1_9 `1`
+0:3  - 0:4                digit `1`
 0:4  - 0:5          ","
 0:5  - 0:6          issue: syntax_issue
 0:5  - 0:6            invalid_syntax
@@ -140,7 +140,7 @@ Leading, duplicate and trailing array commas
 0:6  - 0:7          value
 0:6  - 0:7            number
 0:6  - 0:7              int
-0:6  - 0:7                digit1_9 `2`
+0:6  - 0:7                digit `2`
 0:7  - 0:8          issue: syntax_issue
 0:7  - 0:8            invalid_syntax
 0:7  - 0:8              unexpected_separator
@@ -165,7 +165,7 @@ Array values survive a stray closing after a comma
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         ","
 0:3 - 0:4         issue: syntax_issue
 0:3 - 0:4           invalid_syntax
@@ -173,7 +173,7 @@ Array values survive a stray closing after a comma
 0:4 - 0:5         value
 0:4 - 0:5           number
 0:4 - 0:5             int
-0:4 - 0:5               digit1_9 `2`
+0:4 - 0:5               digit `2`
 0:5 - 0:6         "]"
 
 ==================
@@ -207,7 +207,7 @@ Array duplicate comma before a value
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         ","
 0:3 - 0:4         issue: syntax_issue
 0:3 - 0:4           invalid_syntax
@@ -216,7 +216,7 @@ Array duplicate comma before a value
 0:4 - 0:5         value
 0:4 - 0:5           number
 0:4 - 0:5             int
-0:4 - 0:5               digit1_9 `2`
+0:4 - 0:5               digit `2`
 0:5 - 0:6         "]"
 
 ==================
@@ -233,7 +233,7 @@ Array colon after a comma keeps the following value
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         ","
 0:3 - 0:4         issue: syntax_issue
 0:3 - 0:4           invalid_syntax
@@ -241,7 +241,7 @@ Array colon after a comma keeps the following value
 0:4 - 0:5         value
 0:4 - 0:5           number
 0:4 - 0:5             int
-0:4 - 0:5               digit1_9 `2`
+0:4 - 0:5               digit `2`
 0:5 - 0:6         "]"
 
 ==================
@@ -258,7 +258,7 @@ Array trailing comma is an unexpected separator
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             unexpected_separator
@@ -279,7 +279,7 @@ Array duplicate trailing comma
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             unexpected_separator
@@ -304,7 +304,7 @@ Stray closing after an array comma at EOF
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         ","
 0:3 - 0:4         issue: syntax_issue
 0:3 - 0:4           invalid_syntax
@@ -340,7 +340,7 @@ Ancestor array closing after an object comma
 0:6 - 0:7               value: value
 0:6 - 0:7                 number
 0:6 - 0:7                   int
-0:6 - 0:7                     digit1_9 `1`
+0:6 - 0:7                     digit `1`
 0:7 - 0:8             issue: syntax_issue
 0:7 - 0:8               invalid_syntax
 0:7 - 0:8                 unexpected_separator
@@ -364,7 +364,7 @@ Array closing after a comma and a stray closing
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             unexpected_separator
@@ -388,7 +388,7 @@ Array closing after a comma and a stray colon
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             unexpected_separator
@@ -427,7 +427,7 @@ Array comma at EOF
 0:1 - 0:2         value
 0:1 - 0:2           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:3         ","
 0:3 - 0:3         issue: syntax_issue
 0:3 - 0:3           incomplete_syntax

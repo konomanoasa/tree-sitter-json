@@ -24,7 +24,7 @@ Extensions are syntax issues: "// comment\n1"
 1:0  - 1:1            value
 1:0  - 1:1              number
 1:0  - 1:1                int
-1:0  - 1:1                  digit1_9 `1`
+1:0  - 1:1                  digit `1`
 
 ==================
 Extensions are syntax issues: "/* comment */1"

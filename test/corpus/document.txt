@@ -29,9 +29,7 @@ All six value categories
 0:11 - 0:14         value
 0:11 - 0:14           number
 0:11 - 0:14             int
-0:11 - 0:12               digit1_9 `1`
-0:12 - 0:13               digit `2`
-0:13 - 0:14               digit `3`
+0:11 - 0:14               digit `123`
 0:14 - 0:15         ","
 0:15 - 0:19         value
 0:15 - 0:19           "true"
@@ -70,12 +68,12 @@ Four layout characters
 2:2  - 2:3                value
 2:2  - 2:3                  number
 2:2  - 2:3                    int
-2:2  - 2:3                      digit1_9 `1`
+2:2  - 2:3                      digit `1`
 2:3  - 2:4                ","
 2:5  - 2:6                value
 2:5  - 2:6                  number
 2:5  - 2:6                    int
-2:5  - 2:6                      digit1_9 `2`
+2:5  - 2:6                      digit `2`
 2:7  - 2:8                "]"
 2:9  - 2:10         "}"
 
@@ -90,7 +88,7 @@ Extra root value
 0:0 - 0:1     value
 0:0 - 0:1       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:2 - 0:6     issue: syntax_issue
 0:2 - 0:6       invalid_syntax
 0:2 - 0:6         unexpected_value
@@ -129,8 +127,7 @@ Invalid number and escape regions retain confirmed leaves
 0:2  - 0:5                issue: syntax_issue
 0:2  - 0:5                  invalid_syntax
 0:2  - 0:5                    invalid_number
-0:3  - 0:4                      digit `1`
-0:4  - 0:5                      digit `2`
+0:3  - 0:5                      digit `12`
 0:5  - 0:6          ","
 0:6  - 0:13         value
 0:6  - 0:13           string
@@ -139,10 +136,8 @@ Invalid number and escape regions retain confirmed leaves
 0:7  - 0:12               issue: syntax_issue
 0:7  - 0:12                 invalid_syntax
 0:7  - 0:12                   invalid_escape
-0:7  - 0:8                      "\\"
-0:8  - 0:9                      "u"
-0:9  - 0:10                     hexdig `1`
-0:10 - 0:11                     hexdig `2`
+0:7  - 0:9                      "\\u"
+0:9  - 0:11                     hexdig `12`
 0:12 - 0:13             "\""
 0:13 - 0:14         "]"
 

@@ -22,29 +22,24 @@
 
 (unescaped) @string
 
+((char) @string.escape
+  (#any-of? @string.escape "\\\"" "\\\\" "\\/" "\\b" "\\f" "\\n" "\\r" "\\t"))
+
 (char
   [
     "\\"
-    "\""
-    "/"
-    "b"
-    "f"
-    "n"
-    "r"
-    "t"
-    "u"
+    "\\u"
   ] @string.escape)
 
 (invalid_escape
   [
     "\\"
-    "u"
+    "\\u"
   ] @string.escape)
 
 (hexdig) @string.escape
 
 [
-  (digit1_9)
   (digit)
   (e)
 ] @number

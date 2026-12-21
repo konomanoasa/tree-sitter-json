@@ -87,7 +87,6 @@ function parseCst(cst, source) {
     cst,
     nodes,
     issues: issues(nodes, cst),
-    // CLI status misses hidden missing tokens.
     hasError: /^[^ \t\r\n]+[ \t]+-[ \t]+[^ \t\r\n]+[ \t]+•/.test(cst),
   };
 }

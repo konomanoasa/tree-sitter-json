@@ -27,6 +27,18 @@ static inline bool starts_number(int32_t c) {
   return digit(c) || c == '-' || c == '+' || c == '.';
 }
 
+static inline bool decoded(int32_t c) {
+  return c != DECODE_ERROR && (c < 0xd800 || c > 0xdfff);
+}
+
+static inline bool high_surrogate(int32_t c) {
+  return c >= 0xd800 && c <= 0xdbff;
+}
+
+static inline bool low_surrogate(int32_t c) {
+  return c >= 0xdc00 && c <= 0xdfff;
+}
+
 static inline bool control(TSLexer *l) {
   return !l->eof(l) && l->lookahead >= 0 && l->lookahead < 0x20;
 }
@@ -81,11 +93,6 @@ static inline bool finish_lookahead(TSLexer *l, unsigned token) {
   return finish(l, token);
 }
 
-static inline bool emit_zero_width(TSLexer *l, unsigned token) {
-  l->mark_end(l);
-  return finish_lookahead(l, token);
-}
-
 static inline bool take(TSLexer *l, unsigned token) {
   l->advance(l, false);
   return emit(l, token);
@@ -99,15 +106,40 @@ take_controls(TSLexer *l, unsigned token, bool (*stop)(int32_t)) {
   return emit(l, token);
 }
 
+static inline bool split_pair(TSLexer *l) {
+  l->advance(l, false);
+  return low_surrogate(l->lookahead);
+}
+
+static inline bool take_undecodable(TSLexer *l) {
+  const int32_t c = l->lookahead;
+  if (decoded(c)) return false;
+  if (high_surrogate(c)) return !split_pair(l);
+  l->advance(l, false);
+  return true;
+}
+
+static inline bool take_decoded(TSLexer *l) {
+  const int32_t c = l->lookahead;
+  if (!decoded(c)) {
+    l->mark_end(l);
+    if (!high_surrogate(c) || !split_pair(l)) return false;
+  }
+  l->advance(l, false);
+  return true;
+}
+
 static inline bool
 missing(TSLexer *l, const bool *v, unsigned invalid, unsigned incomplete) {
   const unsigned token = l->eof(l) ? incomplete : invalid;
-  return v[token] && emit_zero_width(l, token);
+  return v[token] && finish_lookahead(l, token);
 }
 
 static inline void skip_member_gap(TSLexer *l) {
-  while (space(l->lookahead) || control(l) || l->lookahead == DECODE_ERROR)
-    l->advance(l, false);
+  for (;;) {
+    if (space(l->lookahead) || control(l)) l->advance(l, false);
+    else if (!take_undecodable(l)) return;
+  }
 }
 
 static inline bool colon_follows(TSLexer *l) {
@@ -152,46 +184,48 @@ static inline bool member_follows(TSLexer *l) {
 }
 
 struct Word {
-  bool empty;
   unsigned literal;
   bool complete;
+  bool undecodable;
 };
 
 static inline struct Word read_word(TSLexer *l) {
-  struct Word word = {true, TOKEN_COUNT, false};
+  struct Word word = {TOKEN_COUNT, false, false};
   const char *rest = "";
   switch (l->lookahead) {
     case 't':
       word.literal = TRUE;
-      rest = "true";
+      rest = "rue";
       break;
     case 'f':
       word.literal = FALSE;
-      rest = "false";
+      rest = "alse";
       break;
     case 'n':
       word.literal = NULL_TOKEN;
-      rest = "null";
+      rest = "ull";
       break;
   }
-  while (!boundary(l) && l->lookahead != DECODE_ERROR) {
-    if (*rest && *rest == l->lookahead) rest++;
-    else word.literal = TOKEN_COUNT;
-    l->advance(l, false);
-    word.empty = false;
+  l->advance(l, false);
+  while (!boundary(l)) {
+    if (*rest && *rest == l->lookahead) {
+      rest++;
+      l->advance(l, false);
+    } else if (take_decoded(l)) {
+      word.literal = TOKEN_COUNT;
+    } else {
+      word.undecodable = true;
+      break;
+    }
   }
-  l->mark_end(l);
+  if (!word.undecodable) l->mark_end(l);
   word.complete = word.literal != TOKEN_COUNT && !*rest;
   return word;
 }
 
 static inline bool scan_word(TSLexer *l, const bool *v) {
   const struct Word word = read_word(l);
-  if (word.empty) return false;
-  if (
-    l->lookahead == DECODE_ERROR &&
-    (v[UNDECODABLE_WORD_PREFIX] || v[INVALID_WORD_PREFIX])
-  ) {
+  if (word.undecodable) {
     const unsigned token = word.literal == TOKEN_COUNT
       ? INVALID_WORD_PREFIX
       : UNDECODABLE_WORD_PREFIX;
@@ -207,36 +241,42 @@ static inline bool scan_word(TSLexer *l, const bool *v) {
 }
 
 static inline bool scan_invalid_run(TSLexer *l, enum NumberPart part) {
-  while (
-    !part_end(l, part) && !digit(l->lookahead) && l->lookahead != DECODE_ERROR
-  )
-    l->advance(l, false);
-  return emit(l, INVALID_RUNS[part]);
+  const unsigned token = INVALID_RUNS[part];
+  l->advance(l, false);
+  while (!part_end(l, part) && !digit(l->lookahead))
+    if (!take_decoded(l)) return finish(l, token);
+  return emit(l, token);
 }
 
-static inline bool scan_decode_errors(TSLexer *l, const bool *v) {
-  if (l->lookahead != DECODE_ERROR || !v[INVALID_ENCODING]) return false;
-  do {
+static inline bool scan_undecodable(TSLexer *l, const bool *v) {
+  static const unsigned ends[] =
+    {INVALID_ZERO_SUFFIX_END, BAD_ESCAPE_END, TOKEN_COUNT};
+  if (v[INVALID_ENCODING]) {
+    do l->mark_end(l);
+    while (take_undecodable(l));
+    return finish_lookahead(l, INVALID_ENCODING);
+  }
+  const unsigned token = first_valid(v, ends);
+  return token != TOKEN_COUNT && finish(l, token);
+}
+
+static inline unsigned hex_digits(TSLexer *l) {
+  unsigned count = 0;
+  while (count < 4 && hex(l->lookahead)) {
     l->advance(l, false);
-  } while (l->lookahead == DECODE_ERROR);
-  l->mark_end(l);
-  return finish_lookahead(l, INVALID_ENCODING);
+    count++;
+  }
+  return count;
 }
 
 static inline bool scan_escape_start(TSLexer *l, const bool *v) {
-  l->mark_end(l);
   l->advance(l, false);
   unsigned token = INVALID_ESCAPE_START;
   if (l->eof(l)) {
     token = INCOMPLETE_ESCAPE_START;
   } else if (l->lookahead == 'u') {
     l->advance(l, false);
-    unsigned count = 0;
-    while (count < 4 && hex(l->lookahead)) {
-      l->advance(l, false);
-      count++;
-    }
-    if (count == 4) token = ESCAPE_START;
+    if (hex_digits(l) == 4) token = ESCAPE_START;
     else if (l->eof(l)) token = INCOMPLETE_ESCAPE_START;
   } else {
     switch (l->lookahead) {
@@ -252,8 +292,8 @@ static inline bool scan_escape_start(TSLexer *l, const bool *v) {
         break;
     }
   }
-  if (token == INVALID_ESCAPE_START && l->lookahead == DECODE_ERROR)
-    token = UNDECODABLE_ESCAPE_START;
+  if (token == INVALID_ESCAPE_START && take_undecodable(l))
+    return v[UNDECODABLE_ESCAPE_START] && finish(l, UNDECODABLE_ESCAPE_START);
   return v[token] && finish_lookahead(l, token);
 }
 
@@ -282,7 +322,6 @@ static inline bool scan_member_value_start(TSLexer *l, const bool *v) {
     c == ':'
   )
     return false;
-  l->mark_end(l);
   return finish_lookahead(
     l,
     member_follows(l) ? INVALID_MISSING_VALUE : MEMBER_VALUE_START
@@ -290,21 +329,29 @@ static inline bool scan_member_value_start(TSLexer *l, const bool *v) {
 }
 
 static inline bool scan_word_tail(TSLexer *l, const bool *v) {
-  if (v[WORD_END] && boundary(l)) return emit_zero_width(l, WORD_END);
-  return v[WORD_FRAGMENT] &&
-    !read_word(l).empty &&
-    finish_lookahead(l, WORD_FRAGMENT);
+  if (boundary(l)) return v[WORD_END] && finish_lookahead(l, WORD_END);
+  if (!v[WORD_FRAGMENT]) return false;
+  read_word(l);
+  return finish_lookahead(l, WORD_FRAGMENT);
+}
+
+static inline bool unescaped(int32_t c) {
+  return c >= 0x20 && c != '"' && c != '\\';
 }
 
 static inline bool scan_string(TSLexer *l, const bool *v) {
   const int32_t c = l->lookahead;
-  if (v[HEXDIG] && hex(c)) return take(l, HEXDIG);
+  if (v[HEXDIG] && hex_digits(l)) return emit(l, HEXDIG);
   if (v[BAD_ESCAPE_END] && (!v[BAD_ESCAPE_CHARACTER] || ends_escape(l)))
-    return emit_zero_width(l, BAD_ESCAPE_END);
-  if (v[BAD_ESCAPE_CHARACTER] && !ends_escape(l) && (c != 'u' || v[HEXDIG]))
+    return finish_lookahead(l, BAD_ESCAPE_END);
+  if (v[BAD_ESCAPE_CHARACTER] && !ends_escape(l))
     return take(l, BAD_ESCAPE_CHARACTER);
-  if (v[UNESCAPED] && c >= 0x20 && c != '"' && c != '\\')
-    return take(l, UNESCAPED);
+  if (v[UNESCAPED] && unescaped(c)) {
+    l->advance(l, false);
+    while (unescaped(l->lookahead))
+      if (!take_decoded(l)) return finish(l, UNESCAPED);
+    return emit(l, UNESCAPED);
+  }
   if (v[INVALID_STRING_CHARACTER] && control(l) && !line_end(c))
     return take_controls(l, INVALID_STRING_CHARACTER, line_end);
   return (l->eof(l) || line_end(c)) &&
@@ -319,18 +366,19 @@ static inline bool scan_string(TSLexer *l, const bool *v) {
 static inline bool scan_number(TSLexer *l, const bool *v) {
   const int32_t c = l->lookahead;
   if (v[NUMBER_START] && starts_number(c))
-    return emit_zero_width(l, NUMBER_START);
-  if (v[NUMBER_END] && boundary(l)) return emit_zero_width(l, NUMBER_END);
-  if (
-    v[INVALID_ZERO_SUFFIX_END] && (part_end(l, INT_PART) || c == DECODE_ERROR)
-  )
-    return emit_zero_width(l, INVALID_ZERO_SUFFIX_END);
+    return finish_lookahead(l, NUMBER_START);
+  if (v[NUMBER_END] && boundary(l)) return finish_lookahead(l, NUMBER_END);
+  if (v[INVALID_ZERO_SUFFIX_END] && part_end(l, INT_PART))
+    return finish_lookahead(l, INVALID_ZERO_SUFFIX_END);
   if (v[MINUS] && c == '-') return take(l, MINUS);
   if (v[PLUS] && c == '+') return take(l, PLUS);
-  if (v[DIGIT] && digit(c)) return take(l, DIGIT);
-  if (v[DIGIT1_9] && c >= '1' && c <= '9') return take(l, DIGIT1_9);
+  if (digit(c) && (v[DIGIT] || (c != '0' && v[INTEGER_DIGITS]))) {
+    do l->advance(l, false);
+    while (digit(l->lookahead));
+    return emit(l, v[DIGIT] ? DIGIT : INTEGER_DIGITS);
+  }
   const enum NumberPart part = number_part(v);
-  if (part == NO_PART || digit(c) || c == DECODE_ERROR) return false;
+  if (part == NO_PART || digit(c)) return false;
   if (part_end(l, part))
     return missing(l, v, INVALID_MISSING_DIGITS, INCOMPLETE_MISSING_DIGITS);
   return scan_invalid_run(l, part);
@@ -366,21 +414,21 @@ static inline bool scan_structure(TSLexer *l, const bool *v) {
     return true;
   if (l->eof(l)) {
     const unsigned token = first_valid(v, unfinished);
-    return token != TOKEN_COUNT && emit_zero_width(l, token);
+    return token != TOKEN_COUNT && finish_lookahead(l, token);
   }
   if (c == ']' && v[INVALID_MISSING_OBJECT_CLOSE])
-    return emit_zero_width(l, INVALID_MISSING_OBJECT_CLOSE);
+    return finish_lookahead(l, INVALID_MISSING_OBJECT_CLOSE);
   if (c == '}' && v[INVALID_MISSING_ARRAY_CLOSE])
-    return emit_zero_width(l, INVALID_MISSING_ARRAY_CLOSE);
+    return finish_lookahead(l, INVALID_MISSING_ARRAY_CLOSE);
   if (c > ' ' && c != ']' && c != '}' && c != ',') {
     if (v[MISSING_OBJECT_SEPARATOR])
-      return emit_zero_width(l, MISSING_OBJECT_SEPARATOR);
+      return finish_lookahead(l, MISSING_OBJECT_SEPARATOR);
     if (v[MISSING_ARRAY_SEPARATOR])
-      return emit_zero_width(l, MISSING_ARRAY_SEPARATOR);
+      return finish_lookahead(l, MISSING_ARRAY_SEPARATOR);
   }
   return c == ':' &&
     v[INVALID_MISSING_MEMBER_NAME] &&
-    emit_zero_width(l, INVALID_MISSING_MEMBER_NAME);
+    finish_lookahead(l, INVALID_MISSING_MEMBER_NAME);
 }
 
 static inline bool scan_value_word(TSLexer *l, const bool *v) {
@@ -397,11 +445,12 @@ static inline bool scan_value_word(TSLexer *l, const bool *v) {
 
 static inline bool scan(TSLexer *l, const bool *v) {
   if (v[ERROR_SENTINEL]) return false;
+  l->mark_end(l);
   const int32_t c = l->lookahead;
   if (c == '\\' && v[ESCAPE_START]) return scan_escape_start(l, v);
   if (c == ',' && (v[COMMA] || v[EXTRA_COMMA])) return scan_comma(l, v);
+  if (take_undecodable(l)) return scan_undecodable(l, v);
   return scan_member_value_start(l, v) ||
-    scan_decode_errors(l, v) ||
     scan_word_tail(l, v) ||
     scan_string(l, v) ||
     scan_number(l, v) ||

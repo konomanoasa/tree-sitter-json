@@ -13,14 +13,11 @@ Decimal components and digits
       (value
         (number
           (int
-            (digit1_9)
             (digit))
           (frac
-            (digit)
             (digit))
           (exp
             (e)
-            (digit)
             (digit)))))))
 
 ==================
@@ -73,24 +70,21 @@ Decimal forms and large exponents
 0:4  - 0:6          value
 0:4  - 0:6            number
 0:4  - 0:6              int
-0:4  - 0:5                digit1_9 `1`
-0:5  - 0:6                digit `2`
+0:4  - 0:6                digit `12`
 0:6  - 0:7          ","
 0:7  - 0:10         value
 0:7  - 0:10           number
 0:7  - 0:8              "-"
 0:8  - 0:10             int
-0:8  - 0:9                digit1_9 `1`
-0:9  - 0:10               digit `2`
+0:8  - 0:10               digit `12`
 0:10 - 0:11         ","
 0:11 - 0:15         value
 0:11 - 0:15           number
 0:11 - 0:12             int
-0:11 - 0:12               digit1_9 `1`
+0:11 - 0:12               digit `1`
 0:12 - 0:15             frac
 0:12 - 0:13               "."
-0:13 - 0:14               digit `2`
-0:14 - 0:15               digit `5`
+0:13 - 0:15               digit `25`
 0:15 - 0:16         ","
 0:16 - 0:21         value
 0:16 - 0:21           number
@@ -98,14 +92,12 @@ Decimal forms and large exponents
 0:16 - 0:17               "0"
 0:17 - 0:21             frac
 0:17 - 0:18               "."
-0:18 - 0:19               digit `0`
-0:19 - 0:20               digit `0`
-0:20 - 0:21               digit `1`
+0:18 - 0:21               digit `001`
 0:21 - 0:22         ","
 0:22 - 0:25         value
 0:22 - 0:25           number
 0:22 - 0:23             int
-0:22 - 0:23               digit1_9 `1`
+0:22 - 0:23               digit `1`
 0:23 - 0:25             exp
 0:23 - 0:24               e `e`
 0:24 - 0:25               digit `9`
@@ -113,27 +105,24 @@ Decimal forms and large exponents
 0:26 - 0:32         value
 0:26 - 0:32           number
 0:26 - 0:27             int
-0:26 - 0:27               digit1_9 `1`
+0:26 - 0:27               digit `1`
 0:27 - 0:32             exp
 0:27 - 0:28               e `E`
 0:28 - 0:29               "+"
-0:29 - 0:30               digit `4`
-0:30 - 0:31               digit `0`
-0:31 - 0:32               digit `0`
+0:29 - 0:32               digit `400`
 0:32 - 0:33         ","
 0:33 - 0:41         value
 0:33 - 0:41           number
 0:33 - 0:34             "-"
 0:34 - 0:35             int
-0:34 - 0:35               digit1_9 `1`
+0:34 - 0:35               digit `1`
 0:35 - 0:37             frac
 0:35 - 0:36               "."
 0:36 - 0:37               digit `5`
 0:37 - 0:41             exp
 0:37 - 0:38               e `e`
 0:38 - 0:39               "-"
-0:39 - 0:40               digit `1`
-0:40 - 0:41               digit `2`
+0:39 - 0:41               digit `12`
 0:41 - 0:42         "]"
 
 ==================
@@ -150,7 +139,7 @@ Exponent markers are named leaves
 0:1 - 0:4         value
 0:1 - 0:4           number
 0:1 - 0:2             int
-0:1 - 0:2               digit1_9 `1`
+0:1 - 0:2               digit `1`
 0:2 - 0:4             exp
 0:2 - 0:3               e `e`
 0:3 - 0:4               digit `2`
@@ -158,7 +147,7 @@ Exponent markers are named leaves
 0:5 - 0:8         value
 0:5 - 0:8           number
 0:5 - 0:6             int
-0:5 - 0:6               digit1_9 `1`
+0:5 - 0:6               digit `1`
 0:6 - 0:8             exp
 0:6 - 0:7               e `E`
 0:7 - 0:8               digit `2`
@@ -175,7 +164,7 @@ Exponent ended by layout
 0:0 - 0:2     value
 0:0 - 0:2       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:2         exp
 0:1 - 0:2           e `e`
 0:2 - 0:2           issue: syntax_issue
@@ -193,7 +182,7 @@ Fraction digits before exponent
 0:0 - 0:4     value
 0:0 - 0:4       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:2         frac
 0:1 - 0:2           "."
 0:2 - 0:2           issue: syntax_issue
@@ -214,7 +203,7 @@ Second exponent
 0:0 - 0:5     value
 0:0 - 0:5       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:5         exp
 0:1 - 0:2           e `e`
 0:2 - 0:3           digit `2`
@@ -234,7 +223,7 @@ Exponent at EOF
 0:0 - 0:3     value
 0:0 - 0:3       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:3         exp
 0:1 - 0:2           e `e`
 0:2 - 0:3           "+"
@@ -253,8 +242,7 @@ Top-level number
 0:0 - 0:2     value
 0:0 - 0:2       number
 0:0 - 0:2         int
-0:0 - 0:1           digit1_9 `4`
-0:1 - 0:2           digit `2`
+0:0 - 0:2           digit `42`
 
 ==================
 Invalid number regions retain confirmed digits
@@ -278,12 +266,11 @@ Invalid number regions retain confirmed digits
             issue: (syntax_issue
               (invalid_syntax
                 (invalid_number
-                  (digit)
                   (digit)))))))
       (value
         (number
           (int
-            (digit1_9))
+            (digit))
           (frac
             (digit)
             issue: (syntax_issue
@@ -293,7 +280,7 @@ Invalid number regions retain confirmed digits
       (value
         (number
           (int
-            (digit1_9))
+            (digit))
           (exp
             (e)
             (digit)
@@ -307,7 +294,7 @@ Invalid number regions retain confirmed digits
             (invalid_syntax
               (invalid_number)))
           (int
-            (digit1_9)))))))
+            (digit)))))))
 
 ==================
 Leading zero
@@ -341,7 +328,7 @@ Leading plus
 0:0 - 0:1             invalid_number
 0:0 - 0:1               "+"
 0:1 - 0:2         int
-0:1 - 0:2           digit1_9 `1`
+0:1 - 0:2           digit `1`
 
 ==================
 Normal digits split contiguous invalid numeric runs
@@ -354,7 +341,7 @@ Normal digits split contiguous invalid numeric runs
 0:0 - 0:7     value
 0:0 - 0:7       number
 0:0 - 0:7         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:3           issue: syntax_issue
 0:1 - 0:3             invalid_syntax
 0:1 - 0:3               invalid_number `__`
@@ -392,7 +379,7 @@ Second decimal point
 0:0 - 0:5     value
 0:0 - 0:5       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:5         frac
 0:1 - 0:2           "."
 0:2 - 0:3           digit `2`
@@ -412,7 +399,7 @@ Fraction digits at EOF
 0:0 - 0:2     value
 0:0 - 0:2       number
 0:0 - 0:1         int
-0:0 - 0:1           digit1_9 `1`
+0:0 - 0:1           digit `1`
 0:1 - 0:2         frac
 0:1 - 0:2           "."
 0:2 - 0:2           issue: syntax_issue
@@ -434,8 +421,7 @@ Hexadecimal notation stays in one number
 0:1 - 0:4           issue: syntax_issue
 0:1 - 0:4             invalid_syntax
 0:1 - 0:4               invalid_number
-0:2 - 0:3                 digit `1`
-0:3 - 0:4                 digit `0`
+0:2 - 0:4                 digit `10`
 
 ==================
 Normal integer follows an invalid prefix
@@ -452,5 +438,4 @@ Normal integer follows an invalid prefix
 0:1 - 0:2           invalid_syntax
 0:1 - 0:2             invalid_number `-`
 0:2 - 0:4         int
-0:2 - 0:3           digit1_9 `1`
-0:3 - 0:4           digit `2`
+0:2 - 0:4           digit `12`

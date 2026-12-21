@@ -41,7 +41,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -180,10 +180,6 @@
         {
           "type": "digit",
           "named": true
-        },
-        {
-          "type": "digit1_9",
-          "named": true
         }
       ]
     }
@@ -203,7 +199,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -626,10 +622,6 @@
     "named": false
   },
   {
-    "type": "/",
-    "named": false
-  },
-  {
     "type": "0",
     "named": false
   },
@@ -646,11 +638,11 @@
     "named": false
   },
   {
-    "type": "]",
+    "type": "\\u",
     "named": false
   },
   {
-    "type": "b",
+    "type": "]",
     "named": false
   },
   {
@@ -658,16 +650,8 @@
     "named": true
   },
   {
-    "type": "digit1_9",
-    "named": true
-  },
-  {
     "type": "e",
     "named": true
-  },
-  {
-    "type": "f",
-    "named": false
   },
   {
     "type": "false",
@@ -678,27 +662,11 @@
     "named": true
   },
   {
-    "type": "n",
-    "named": false
-  },
-  {
     "type": "null",
     "named": false
   },
   {
-    "type": "r",
-    "named": false
-  },
-  {
-    "type": "t",
-    "named": false
-  },
-  {
     "type": "true",
-    "named": false
-  },
-  {
-    "type": "u",
     "named": false
   },
   {
