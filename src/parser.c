@@ -49726,7 +49726,7 @@ TS_PUBLIC const TSLanguage *tree_sitter_json(void) {
     .metadata = {
       .major_version = 0,
       .minor_version = 8,
-      .patch_version = 0,
+      .patch_version = 1,
     },
   };
   return &language;
