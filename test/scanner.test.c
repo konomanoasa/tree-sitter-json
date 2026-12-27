@@ -152,6 +152,41 @@ static void test_literal_boundaries_and_prefixes(void) {
   assert(mock.mark == prefix_length);
 }
 
+static void test_member_names_are_decided_by_the_following_colon(void) {
+  const int32_t name[] = {' ', '\n', ':'};
+  struct MockLexer mock;
+  init_mock_lexer(&mock, name, COUNT(name));
+  bool value_end[TOKEN_COUNT] = {
+    [MEMBER_NAME_END] = true,
+    [UNEXPECTED_VALUE_END] = true,
+  };
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, value_end));
+  assert(mock.lexer.result_symbol == MEMBER_NAME_END);
+  assert(mock.offset == COUNT(name) && mock.mark == 0);
+  const int32_t value[] = {' ', '\n', ','};
+  init_mock_lexer(&mock, value, COUNT(value));
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, value_end));
+  assert(mock.lexer.result_symbol == UNEXPECTED_VALUE_END);
+  assert(mock.offset == COUNT(value) && mock.mark == 0);
+
+  const int32_t word[] = {'t', 'r', -1, 'x', ' ', ':'};
+  bool item[TOKEN_COUNT] = {
+    [BARE_MEMBER_NAME] = true,
+    [UNDECODABLE_MEMBER_NAME_PREFIX] = true,
+    [UNDECODABLE_WORD_PREFIX] = true,
+    [INVALID_WORD_PREFIX] = true,
+    [INVALID_VALUE] = true,
+  };
+  init_mock_lexer(&mock, word, COUNT(word));
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, item));
+  assert(mock.lexer.result_symbol == UNDECODABLE_MEMBER_NAME_PREFIX);
+  assert(mock.offset == COUNT(word) && mock.mark == 2);
+  init_mock_lexer(&mock, word, COUNT(word) - 1);
+  assert(tree_sitter_json_external_scanner_scan(NULL, &mock.lexer, item));
+  assert(mock.lexer.result_symbol == UNDECODABLE_WORD_PREFIX);
+  assert(mock.offset == COUNT(word) - 1 && mock.mark == 2);
+}
+
 static void test_split_surrogate_pairs_are_one_character(void) {
   enum { HIGH = 0xd83d, LOW = 0xde00 };
   const int32_t escaped[] = {HIGH, LOW, '"'};
@@ -232,6 +267,7 @@ int main(void) {
   test_unicode_digits_stop_before_hexadecimal_string_text();
   test_comma_token_excludes_layout_and_later_commas();
   test_literal_boundaries_and_prefixes();
+  test_member_names_are_decided_by_the_following_colon();
   test_split_surrogate_pairs_are_one_character();
   test_lone_surrogates_are_decoding_failures();
   test_nul_is_a_real_control_character_not_eof();

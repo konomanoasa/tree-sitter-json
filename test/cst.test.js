@@ -183,6 +183,60 @@ test("decoding failures stay isolated across JSON syntax boundaries", () => {
   }
 });
 
+test("field lookups find only direct children", () => {
+  for (const { source, expected } of [
+    {
+      source: '{"a":{"b":1}}',
+      expected: [
+        ["member", "name", '"a"'],
+        ["member", "value", '{"b":1}'],
+        ["member", "name", '"b"'],
+        ["member", "value", "1"],
+      ],
+    },
+    { source: '["\\q"]', expected: [["char", "issue", "\\q"]] },
+    { source: "[01]", expected: [["int", "issue", "1"]] },
+    {
+      source: "1 x",
+      expected: [
+        ["json_text", "issue", "x"],
+        ["value", "issue", "x"],
+      ],
+    },
+    {
+      source: '[{"a" 1 2',
+      expected: [
+        ["array", "issue", ""],
+        ["object", "issue", ""],
+        ["member", "name", '"a"'],
+        ["member", "issue", ""],
+        ["member", "value", "1"],
+      ],
+    },
+    {
+      source: "{x\ud800:-}",
+      expected: [
+        ["member", "issue", "x\ud800"],
+        ["member", "value", "-"],
+        ["invalid_member_name", "issue", "\ud800"],
+        ["number", "issue", ""],
+      ],
+    },
+  ]) {
+    const lookups = parseUtf16(source)
+      .descendantsOfType(language.nodeTypeInfo.map(({ type }) => type))
+      .flatMap((node) =>
+        ["name", "issue", "value"].flatMap((field) => {
+          const child = node.childForFieldName(field);
+          if (!child) return [];
+          assert.equal(child.parent?.id, node.id, source);
+          return [[node.type, field, child.text]];
+        }),
+      );
+    assert.deepEqual(lookups, expected, source);
+  }
+});
+
 test("a UTF-16 buffer boundary inside a character preserves the original leaf boundaries", () => {
   for (const [source, expected] of [
     ['"a😀b"', "a😀b"],

@@ -49,22 +49,26 @@ const tokens = [
   "name_separator",
   "invalid_zero_suffix_end",
   "undecodable_word_prefix",
+  "undecodable_member_name_prefix",
   "word_fragment",
   "word_end",
   "member_value_start",
   "bare_member_name",
+  "member_name_end",
+  "unexpected_value_end",
+  "container_end",
   ...tokenIssues.map(([token]) => token),
   "error_sentinel",
 ];
 
 const rules = {};
 function defineIssue(id, outcome, reason, source) {
-  rules[`_${id}_source`] = source;
-  rules[`_${id}_outcome`] = ($) => alias($[`_${id}_source`], $[reason]);
-  rules[`_${id}_issue`] = ($) => alias($[`_${id}_outcome`], $[outcome]);
+  rules[`${id}_source`] = source;
+  rules[`${id}_outcome`] = ($) => alias($[`${id}_source`], $[reason]);
+  rules[`${id}_issue`] = ($) => alias($[`${id}_outcome`], $[outcome]);
 }
 const issue = ($, id) =>
-  field("issue", alias($[`_${id}_issue`], $.syntax_issue));
+  field("issue", alias($[`${id}_issue`], $.syntax_issue));
 const absent = ($, part) =>
   choice(
     issue($, `invalid_missing_${part}`),
@@ -72,83 +76,33 @@ const absent = ($, part) =>
   );
 const digit = ($) => alias($._digit, $.digit);
 const hexdig = ($) => alias($._hexdig, $.hexdig);
-const value = ($, context) => alias($[`_value_${context}`], $.value);
-const memberGap = ($) =>
+const value = ($, context) => alias($[`value_${context}`], $.value);
+const memberGap = ($, ...others) =>
   repeat(
     choice(
       $._ws,
       issue($, "invalid_control_character"),
       issue($, "invalid_encoding"),
+      ...others,
     ),
   );
-const gap = ($) =>
-  repeat(
-    choice(
-      $._ws,
-      issue($, "invalid_control_character"),
-      issue($, "invalid_character"),
-      issue($, "invalid_encoding"),
-    ),
-  );
-const extraCommas = ($) => repeat(seq(issue($, "extra_comma"), gap($)));
+const gap = ($) => memberGap($, issue($, "invalid_character"));
 const digitItem = ($, part) =>
   choice(digit($), issue($, `invalid_${part}`), issue($, "invalid_encoding"));
 const escapePrefix = ($) => choice("\\", seq("\\u", optional(hexdig($))));
-const badEscape = ($) =>
-  seq(escapePrefix($), optional($._bad_escape_character), $._bad_escape_end);
-
 const containerContext = (kind, context) =>
   context === "root" || context === kind ? kind : "both";
-function collection($, kind, context) {
-  const array = kind === "array";
-  return seq(
-    array ? "[" : "{",
-    gap($),
-    extraCommas($),
-    optional($[`_${kind}_${context}_body`]),
-    choice(
-      array ? "]" : "}",
-      issue($, `incomplete_missing_${kind}_close`),
-      ...(context === "both"
-        ? [issue($, `invalid_missing_${kind}_close`)]
-        : []),
-    ),
+const nonString = ($, context) =>
+  choice(
+    $.number,
+    alias($._true, "true"),
+    alias($._false, "false"),
+    alias($._null, "null"),
+    alias($[`array_${containerContext("array", context)}`], $.array),
+    alias($[`object_${containerContext("object", context)}`], $.object),
+    issue($, "invalid_value"),
+    issue($, "incomplete_value"),
   );
-}
-function collectionBody($, kind, context) {
-  const array = kind === "array";
-  const item = array
-    ? value($, context)
-    : choice(
-        alias($[`_member_${context}`], $.member),
-        issue($, `unexpected_${context}`),
-      );
-  const comma = alias($._comma, ",");
-  return seq(
-    item,
-    gap($),
-    repeat(
-      seq(
-        choice(
-          seq(
-            comma,
-            gap($),
-            extraCommas($),
-            choice(
-              item,
-              array
-                ? absent($, "value")
-                : issue($, "incomplete_missing_member"),
-            ),
-          ),
-          seq(issue($, `missing_${kind}_separator`), item),
-        ),
-        gap($),
-      ),
-    ),
-    extraCommas($),
-  );
-}
 
 for (const [token, outcome, reason, leaf] of tokenIssues) {
   defineIssue(token, outcome, reason, ($) =>
@@ -160,105 +114,141 @@ defineIssue("invalid_zero_suffix", "invalid_syntax", "invalid_number", ($) =>
 );
 for (const kind of ["invalid", "incomplete"]) {
   defineIssue(`${kind}_escape`, `${kind}_syntax`, "invalid_escape", ($) =>
-    seq($[`_${kind}_escape_start`], badEscape($)),
+    seq(
+      $[`_${kind}_escape_start`],
+      escapePrefix($),
+      optional($._bad_escape_character),
+      $._bad_escape_end,
+    ),
   );
 }
 defineIssue("unexpected_root", "invalid_syntax", "unexpected_value", ($) =>
   value($, "root"),
 );
+
 for (const context of ["root", "array", "object", "both"]) {
-  const inObject = context === "object" || context === "both";
-  rules[`_non_string_${context}`] = ($) =>
-    choice(
-      $.number,
-      alias($._true, "true"),
-      alias($._false, "false"),
-      alias($._null, "null"),
-      alias($[`_array_${containerContext("array", context)}`], $.array),
-      alias($[`_object_${containerContext("object", context)}`], $.object),
-      issue($, "invalid_value"),
-      issue($, "incomplete_value"),
-    );
-  rules[`_non_string_value_${context}`] = ($) =>
-    choice($[`_non_string_${context}`], $._undecodable_word);
-  rules[`_value_${context}`] = ($) =>
-    choice($.string, $[`_non_string_value_${context}`]);
-  if (inObject) {
-    defineIssue(
-      `unexpected_${context}`,
-      "invalid_syntax",
-      "unexpected_value",
-      ($) => alias($[`_non_string_value_${context}`], $.value),
-    );
-    defineIssue(
-      `invalid_name_${context}`,
-      "invalid_syntax",
-      "invalid_member_name",
-      ($) =>
-        prec.dynamic(
-          1,
-          choice(
-            alias($[`_non_string_${context}`], $.value),
-            seq(
-              choice($._undecodable_word_prefix, $._invalid_word_prefix),
-              $._undecodable_word_tail,
-            ),
-            $._bare_member_name,
-          ),
+  rules[`value_${context}`] = ($) =>
+    choice($.string, nonString($, context), $._undecodable_word);
+}
+
+for (const context of ["object", "both"]) {
+  const nonStringValue = ($) => alias($[`non_string_${context}`], $.value);
+  rules[`non_string_${context}`] = ($) => nonString($, context);
+  defineIssue(
+    `unexpected_${context}`,
+    "invalid_syntax",
+    "unexpected_value",
+    ($) =>
+      choice(
+        seq(nonStringValue($), $._unexpected_value_end),
+        alias($.undecodable_value, $.value),
+      ),
+  );
+  defineIssue(
+    `invalid_name_${context}`,
+    "invalid_syntax",
+    "invalid_member_name",
+    ($) =>
+      choice(
+        seq(nonStringValue($), $._member_name_end),
+        seq($._undecodable_member_name_prefix, $._undecodable_word_tail),
+        $._bare_member_name,
+      ),
+  );
+  rules[`member_${context}`] = ($) => {
+    const colon = alias($._name_separator, ":");
+    return seq(
+      choice(
+        seq(
+          field("name", $.string),
+          memberGap($),
+          choice(colon, absent($, "name_separator")),
         ),
+        seq(issue($, `invalid_name_${context}`), memberGap($), colon),
+        seq(issue($, "invalid_missing_member_name"), colon),
+      ),
+      memberGap($),
+      choice(
+        seq($._member_value_start, field("value", value($, context))),
+        absent($, "value"),
+      ),
     );
-    rules[`_member_${context}`] = ($) => {
-      const colon = alias($._name_separator, ":");
-      return seq(
+  };
+}
+
+const containers = {
+  array: { open: "[", close: "]", missing: "value", item: value },
+  object: {
+    open: "{",
+    close: "}",
+    missing: "member",
+    item: ($, context) =>
+      choice(
+        alias($[`member_${context}`], $.member),
+        issue($, `unexpected_${context}`),
+      ),
+  },
+};
+for (const [kind, { open, close, missing, item }] of Object.entries(
+  containers,
+)) {
+  for (const context of [kind, "both"]) {
+    // _container_end only speeds up nested edits, so it must stay optional.
+    const closing = ($) =>
+      choice(
+        seq(close, optional($._container_end)),
+        issue($, `incomplete_missing_${kind}_close`),
+        ...(context === "both"
+          ? [issue($, `invalid_missing_${kind}_close`)]
+          : []),
+      );
+    rules[`${kind}_${context}`] = ($) =>
+      seq(
+        open,
+        repeat($._surplus_comma),
+        gap($),
+        choice(closing($), $[`_${kind}_${context}_items`]),
+      );
+    rules[`_${kind}_${context}_items`] = ($) =>
+      seq(
+        item($, context),
+        repeat($[`_${kind}_${context}_next`]),
+        repeat($._surplus_comma),
+        gap($),
+        closing($),
+      );
+    rules[`_${kind}_${context}_next`] = ($) =>
+      seq(
+        gap($),
         choice(
           seq(
-            field("name", $.string),
-            memberGap($),
-            choice(colon, absent($, "name_separator")),
+            alias($._comma, ","),
+            repeat($._surplus_comma),
+            gap($),
+            choice(item($, context), issue($, `incomplete_missing_${missing}`)),
           ),
-          seq(issue($, `invalid_name_${context}`), memberGap($), colon),
-          seq(issue($, "invalid_missing_member_name"), colon),
-        ),
-        memberGap($),
-        choice(
-          seq($._member_value_start, field("value", value($, context))),
-          absent($, "value"),
+          seq(issue($, `missing_${kind}_separator`), item($, context)),
         ),
       );
-    };
   }
-}
-for (const [kind, context] of [
-  ["array", "array"],
-  ["array", "both"],
-  ["object", "object"],
-  ["object", "both"],
-]) {
-  rules[`_${kind}_${context}`] = ($) => collection($, kind, context);
-  rules[`_${kind}_${context}_body`] = ($) => collectionBody($, kind, context);
 }
 
 export default grammar({
   name: "json",
   extras: () => [],
   externals: ($) => tokens.map((token) => $[`_${token}`]),
-  conflicts: ($) => [
-    [$._non_string_value_object, $._invalid_name_object_source],
-    [$._non_string_value_both, $._invalid_name_both_source],
-    [$._invalid_word_prefix_source, $._invalid_name_object_source],
-    [$._invalid_word_prefix_source, $._invalid_name_both_source],
-    [$._undecodable_word, $._invalid_name_object_source],
-    [$._undecodable_word, $._invalid_name_both_source],
-  ],
   rules: {
     json_text: ($) =>
       seq(
         gap($),
         choice(value($, "root"), issue($, "incomplete_missing_value")),
+        repeat($._extra_value),
         gap($),
-        repeat(seq(issue($, "unexpected_root"), gap($))),
       ),
+    _extra_value: ($) => seq(gap($), issue($, "unexpected_root")),
+    _surplus_comma: ($) => seq(gap($), issue($, "extra_comma")),
     _ws: () => /[ \t\r\n]+/,
+    undecodable_value: ($) => $._undecodable_word,
     _undecodable_word: ($) =>
       seq(
         choice($._undecodable_word_prefix, issue($, "invalid_word_prefix")),
@@ -273,14 +263,17 @@ export default grammar({
     string: ($) =>
       seq(
         '"',
-        repeat(
-          choice(
-            $.char,
-            issue($, "invalid_string_character"),
-            issue($, "invalid_encoding"),
-          ),
-        ),
+        repeat($._string_issue),
+        repeat($.char),
         choice('"', absent($, "string_close")),
+      ),
+    _string_issue: ($) =>
+      seq(
+        repeat($.char),
+        choice(
+          issue($, "invalid_string_character"),
+          issue($, "invalid_encoding"),
+        ),
       ),
     char: ($) =>
       choice(

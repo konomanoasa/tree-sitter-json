@@ -73,11 +73,6 @@ static inline bool ends_escape(TSLexer *l) {
   return l->eof(l) || c == '"' || c == '\\' || line_end(c);
 }
 
-static inline unsigned first_valid(const bool *v, const unsigned *tokens) {
-  while (*tokens != TOKEN_COUNT && !v[*tokens]) tokens++;
-  return *tokens;
-}
-
 static inline bool finish(TSLexer *l, unsigned token) {
   l->result_symbol = token;
   return true;
@@ -224,20 +219,23 @@ static inline struct Word read_word(TSLexer *l) {
 }
 
 static inline bool scan_word(TSLexer *l, const bool *v) {
+  if (!v[INVALID_VALUE] || boundary(l)) return false;
   const struct Word word = read_word(l);
   if (word.undecodable) {
-    const unsigned token = word.literal == TOKEN_COUNT
-      ? INVALID_WORD_PREFIX
-      : UNDECODABLE_WORD_PREFIX;
-    return v[token] && finish_lookahead(l, token);
+    unsigned token = word.literal == TOKEN_COUNT ? INVALID_WORD_PREFIX
+                                                 : UNDECODABLE_WORD_PREFIX;
+    if (v[UNDECODABLE_MEMBER_NAME_PREFIX]) {
+      while (!boundary(l)) l->advance(l, false);
+      if (colon_follows(l)) token = UNDECODABLE_MEMBER_NAME_PREFIX;
+    }
+    return finish_lookahead(l, token);
   }
-  if (word.complete && v[word.literal]) return finish(l, word.literal);
-  unsigned token = word.literal != TOKEN_COUNT && !word.complete && l->eof(l)
-    ? INCOMPLETE_VALUE
-    : INVALID_VALUE;
-  if (!v[BARE_MEMBER_NAME]) return v[token] && finish(l, token);
+  if (word.complete) return finish(l, word.literal);
+  unsigned token =
+    word.literal != TOKEN_COUNT && l->eof(l) ? INCOMPLETE_VALUE : INVALID_VALUE;
+  if (!v[BARE_MEMBER_NAME]) return finish(l, token);
   if (colon_follows(l)) token = BARE_MEMBER_NAME;
-  return v[token] && finish_lookahead(l, token);
+  return finish_lookahead(l, token);
 }
 
 static inline bool scan_invalid_run(TSLexer *l, enum NumberPart part) {
@@ -249,15 +247,15 @@ static inline bool scan_invalid_run(TSLexer *l, enum NumberPart part) {
 }
 
 static inline bool scan_undecodable(TSLexer *l, const bool *v) {
-  static const unsigned ends[] =
-    {INVALID_ZERO_SUFFIX_END, BAD_ESCAPE_END, TOKEN_COUNT};
   if (v[INVALID_ENCODING]) {
     do l->mark_end(l);
     while (take_undecodable(l));
     return finish_lookahead(l, INVALID_ENCODING);
   }
-  const unsigned token = first_valid(v, ends);
-  return token != TOKEN_COUNT && finish(l, token);
+  return finish(
+    l,
+    v[BAD_ESCAPE_END] ? BAD_ESCAPE_END : INVALID_ZERO_SUFFIX_END
+  );
 }
 
 static inline unsigned hex_digits(TSLexer *l) {
@@ -269,7 +267,7 @@ static inline unsigned hex_digits(TSLexer *l) {
   return count;
 }
 
-static inline bool scan_escape_start(TSLexer *l, const bool *v) {
+static inline bool scan_escape_start(TSLexer *l) {
   l->advance(l, false);
   unsigned token = INVALID_ESCAPE_START;
   if (l->eof(l)) {
@@ -293,8 +291,8 @@ static inline bool scan_escape_start(TSLexer *l, const bool *v) {
     }
   }
   if (token == INVALID_ESCAPE_START && take_undecodable(l))
-    return v[UNDECODABLE_ESCAPE_START] && finish(l, UNDECODABLE_ESCAPE_START);
-  return v[token] && finish_lookahead(l, token);
+    return finish(l, UNDECODABLE_ESCAPE_START);
+  return finish_lookahead(l, token);
 }
 
 static inline bool scan_comma(TSLexer *l, const bool *v) {
@@ -306,9 +304,10 @@ static inline bool scan_comma(TSLexer *l, const bool *v) {
     l->advance(l, false);
     skip_member_gap(l);
   }
-  const unsigned token =
-    closes_container(l->lookahead, v) ? EXTRA_COMMA : COMMA;
-  return v[token] && finish_lookahead(l, token);
+  return finish_lookahead(
+    l,
+    closes_container(l->lookahead, v) ? EXTRA_COMMA : COMMA
+  );
 }
 
 static inline bool scan_member_value_start(TSLexer *l, const bool *v) {
@@ -342,10 +341,9 @@ static inline bool unescaped(int32_t c) {
 static inline bool scan_string(TSLexer *l, const bool *v) {
   const int32_t c = l->lookahead;
   if (v[HEXDIG] && hex_digits(l)) return emit(l, HEXDIG);
-  if (v[BAD_ESCAPE_END] && (!v[BAD_ESCAPE_CHARACTER] || ends_escape(l)))
-    return finish_lookahead(l, BAD_ESCAPE_END);
   if (v[BAD_ESCAPE_CHARACTER] && !ends_escape(l))
     return take(l, BAD_ESCAPE_CHARACTER);
+  if (v[BAD_ESCAPE_END]) return finish_lookahead(l, BAD_ESCAPE_END);
   if (v[UNESCAPED] && unescaped(c)) {
     l->advance(l, false);
     while (unescaped(l->lookahead))
@@ -385,13 +383,8 @@ static inline bool scan_number(TSLexer *l, const bool *v) {
 }
 
 static inline bool scan_structure(TSLexer *l, const bool *v) {
-  static const unsigned unfinished[] = {
-    INCOMPLETE_MISSING_MEMBER,
-    INCOMPLETE_MISSING_ARRAY_CLOSE,
-    INCOMPLETE_MISSING_OBJECT_CLOSE,
-    TOKEN_COUNT
-  };
   const int32_t c = l->lookahead;
+  const bool eof = l->eof(l);
   if (space(c)) return false;
   if (c == ':' && v[NAME_SEPARATOR]) return take(l, NAME_SEPARATOR);
   if (v[INVALID_CHARACTER] && stray(c, v)) return take(l, INVALID_CHARACTER);
@@ -408,46 +401,44 @@ static inline bool scan_structure(TSLexer *l, const bool *v) {
   )
     return true;
   if (
-    (l->eof(l) || c == ']' || c == '}' || c == ',' || c == ':') &&
+    (eof || c == ']' || c == '}' || c == ',' || c == ':') &&
     missing(l, v, INVALID_MISSING_VALUE, INCOMPLETE_MISSING_VALUE)
   )
     return true;
-  if (l->eof(l)) {
-    const unsigned token = first_valid(v, unfinished);
-    return token != TOKEN_COUNT && finish_lookahead(l, token);
-  }
-  if (c == ']' && v[INVALID_MISSING_OBJECT_CLOSE])
-    return finish_lookahead(l, INVALID_MISSING_OBJECT_CLOSE);
-  if (c == '}' && v[INVALID_MISSING_ARRAY_CLOSE])
-    return finish_lookahead(l, INVALID_MISSING_ARRAY_CLOSE);
-  if (c > ' ' && c != ']' && c != '}' && c != ',') {
-    if (v[MISSING_OBJECT_SEPARATOR])
-      return finish_lookahead(l, MISSING_OBJECT_SEPARATOR);
-    if (v[MISSING_ARRAY_SEPARATOR])
-      return finish_lookahead(l, MISSING_ARRAY_SEPARATOR);
-  }
+  if (
+    (eof || c == ']') &&
+    missing(l, v, INVALID_MISSING_OBJECT_CLOSE, INCOMPLETE_MISSING_OBJECT_CLOSE)
+  )
+    return true;
+  if (
+    (eof || c == '}') &&
+    missing(l, v, INVALID_MISSING_ARRAY_CLOSE, INCOMPLETE_MISSING_ARRAY_CLOSE)
+  )
+    return true;
+  if (eof)
+    return v[INCOMPLETE_MISSING_MEMBER] &&
+      finish_lookahead(l, INCOMPLETE_MISSING_MEMBER);
+  if (c == ']' || c == '}') return false;
+  if (v[MISSING_OBJECT_SEPARATOR])
+    return finish_lookahead(l, MISSING_OBJECT_SEPARATOR);
+  if (v[MISSING_ARRAY_SEPARATOR])
+    return finish_lookahead(l, MISSING_ARRAY_SEPARATOR);
   return c == ':' &&
     v[INVALID_MISSING_MEMBER_NAME] &&
     finish_lookahead(l, INVALID_MISSING_MEMBER_NAME);
 }
 
-static inline bool scan_value_word(TSLexer *l, const bool *v) {
-  return (v[TRUE] ||
-           v[FALSE] ||
-           v[NULL_TOKEN] ||
-           v[INVALID_VALUE] ||
-           v[INCOMPLETE_VALUE] ||
-           v[BARE_MEMBER_NAME]) &&
-    !boundary(l) &&
-    !starts_number(l->lookahead) &&
-    scan_word(l, v);
-}
-
 static inline bool scan(TSLexer *l, const bool *v) {
   if (v[ERROR_SENTINEL]) return false;
   l->mark_end(l);
+  if (v[CONTAINER_END]) return finish(l, CONTAINER_END);
+  if (v[MEMBER_NAME_END])
+    return finish_lookahead(
+      l,
+      colon_follows(l) ? MEMBER_NAME_END : UNEXPECTED_VALUE_END
+    );
   const int32_t c = l->lookahead;
-  if (c == '\\' && v[ESCAPE_START]) return scan_escape_start(l, v);
+  if (c == '\\' && v[ESCAPE_START]) return scan_escape_start(l);
   if (c == ',' && (v[COMMA] || v[EXTRA_COMMA])) return scan_comma(l, v);
   if (take_undecodable(l)) return scan_undecodable(l, v);
   return scan_member_value_start(l, v) ||
@@ -455,7 +446,7 @@ static inline bool scan(TSLexer *l, const bool *v) {
     scan_string(l, v) ||
     scan_number(l, v) ||
     scan_structure(l, v) ||
-    scan_value_word(l, v);
+    scan_word(l, v);
 }
 
 void *tree_sitter_json_external_scanner_create(void) {

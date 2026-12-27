@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-json";
+import Parser from "tree-sitter";
 import {
   applyEdits,
   assertIncrementalEqualsFresh,
@@ -167,6 +169,108 @@ test("adding and removing the array closing preserves incremental structure", ()
   edits.push({ byte: 1, deleteBytes: 1, insert: "" });
   assertIncrementalEqualsFresh("[", edits, "[");
 });
+
+function snapshot(node) {
+  const { type, isNamed, startIndex, endIndex, children } = node;
+  return [
+    { type, isNamed, startIndex, endIndex },
+    ...children.map((child, index) => [
+      node.fieldNameForChild(index),
+      snapshot(child),
+    ]),
+  ];
+}
+
+for (const [open, item, close] of [
+  ["", "1 ", ""],
+  ["[", "1,", "]"],
+  ["[", "1 ", "]"],
+  ["[", ",", "]"],
+  ["{", '"a":1,', "}"],
+  ["{", "[],", "}"],
+  ["{", "[] ", "}"],
+  ['"', "\\q\u0001", '"'],
+]) {
+  test(`parses resumed after an interruption and their reuse preserve the public CST: repeated ${JSON.stringify(item)} in ${JSON.stringify(open + close)}`, () => {
+    const maxItems = 20;
+    const parser = new Parser();
+    parser.setLanguage(language);
+    let interruptions = 0;
+    for (let count = 1; count <= maxItems; count++) {
+      const source = open + item.repeat(count) + close;
+      const edited = ` ${source}`;
+      const expected = snapshot(parser.parse(source).rootNode);
+      const expectedAfterEdit = snapshot(parser.parse(edited).rootNode);
+      for (let stop = 1; ; stop++) {
+        let calls = 0;
+        const progressCallback = () => ++calls === stop;
+        if (parser.parse(source, null, { progressCallback })) break;
+        interruptions += 1;
+        const message = JSON.stringify({ source, stop });
+        const resumed = parser.parse(source);
+        assert.deepEqual(snapshot(resumed.rootNode), expected, message);
+        resumed.edit({
+          startIndex: 0,
+          oldEndIndex: 0,
+          newEndIndex: 1,
+          startPosition: { row: 0, column: 0 },
+          oldEndPosition: { row: 0, column: 0 },
+          newEndPosition: { row: 0, column: 1 },
+        });
+        const reused = parser.parse(edited, resumed);
+        assert.deepEqual(snapshot(reused.rootNode), expectedAfterEdit, message);
+      }
+    }
+    assert.ok(interruptions > 0, "no parse was interrupted");
+  });
+}
+
+for (const { name, open, item, close } of [
+  { name: "array elements", open: "[", item: "1, ", close: "2]" },
+  { name: "elements without commas", open: "[", item: "1 ", close: "]" },
+  { name: "members", open: "{", item: '"a": 1, ', close: '"b": 2}' },
+  { name: "unexpected object values", open: "{", item: "1 ", close: "}" },
+  { name: "invalid member names", open: "{", item: "1 : 1, ", close: "2: 2}" },
+  { name: "control characters", open: '"', item: "1\u0001", close: '"' },
+  { name: "unexpected root values", open: "", item: "1 ", close: "" },
+]) {
+  test(`editing the middle of repeated ${name} reuses the distant nodes on both sides`, () => {
+    const itemCount = 40;
+    const adjacentItems = 3;
+    const source = open + item.repeat(itemCount) + close;
+    const middle = open.length + (itemCount / 2) * item.length;
+    const distance = adjacentItems * item.length;
+    const distantIds = ({ rootNode }, insertedLength) => {
+      const owner = open ? rootNode.firstChild?.firstChild : rootNode;
+      const inner = owner?.children.slice(2, -1) ?? [];
+      return inner
+        .filter(
+          ({ startIndex, endIndex }) =>
+            endIndex <= middle - distance ||
+            startIndex >= middle + insertedLength + distance,
+        )
+        .map(({ id }) => id);
+    };
+    const parser = new Parser();
+    parser.setLanguage(language);
+    const tree = parser.parse(source);
+    const expected = distantIds(tree, 0);
+    assert.ok(expected.length > itemCount / 2);
+    const inserted = "2";
+    const position = { row: 0, column: middle };
+    tree.edit({
+      startIndex: middle,
+      oldEndIndex: middle,
+      newEndIndex: middle + inserted.length,
+      startPosition: position,
+      oldEndPosition: position,
+      newEndPosition: { row: 0, column: middle + inserted.length },
+    });
+    const edited = source.slice(0, middle) + inserted + source.slice(middle);
+    const reused = parser.parse(edited, tree);
+    assert.deepEqual(distantIds(reused, inserted.length), expected);
+  });
+}
 
 const collectionSize = 10_000;
 const tokenLength = 100_000;
