@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-json";
-import Parser from "tree-sitter";
+import { snapshot } from "./support/cst.js";
 import {
   applyEdits,
   assertIncrementalEqualsFresh,
+  createParser,
   parse,
 } from "./support/parser.js";
 
@@ -170,17 +170,6 @@ test("adding and removing the array closing preserves incremental structure", ()
   assertIncrementalEqualsFresh("[", edits, "[");
 });
 
-function snapshot(node) {
-  const { type, isNamed, startIndex, endIndex, children } = node;
-  return [
-    { type, isNamed, startIndex, endIndex },
-    ...children.map((child, index) => [
-      node.fieldNameForChild(index),
-      snapshot(child),
-    ]),
-  ];
-}
-
 for (const [open, item, close] of [
   ["", "1 ", ""],
   ["[", "1,", "]"],
@@ -193,8 +182,7 @@ for (const [open, item, close] of [
 ]) {
   test(`parses resumed after an interruption and their reuse preserve the public CST: repeated ${JSON.stringify(item)} in ${JSON.stringify(open + close)}`, () => {
     const maxItems = 20;
-    const parser = new Parser();
-    parser.setLanguage(language);
+    const parser = createParser();
     let interruptions = 0;
     for (let count = 1; count <= maxItems; count++) {
       const source = open + item.repeat(count) + close;
@@ -251,8 +239,7 @@ for (const { name, open, item, close } of [
         )
         .map(({ id }) => id);
     };
-    const parser = new Parser();
-    parser.setLanguage(language);
+    const parser = createParser();
     const tree = parser.parse(source);
     const expected = distantIds(tree, 0);
     assert.ok(expected.length > itemCount / 2);

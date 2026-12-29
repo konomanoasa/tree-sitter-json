@@ -193,7 +193,7 @@ for (const [kind, { open, close, missing, item }] of Object.entries(
   containers,
 )) {
   for (const context of [kind, "both"]) {
-    // _container_end only speeds up nested edits, so it must stay optional.
+    // _container_end is only a fast path for nested edits.
     const closing = ($) =>
       choice(
         seq(close, optional($._container_end)),

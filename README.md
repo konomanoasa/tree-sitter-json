@@ -10,6 +10,8 @@
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 JavaScript Object Notation.
 
+This grammar was written from scratch.
+
 ## Installation
 
 ```sh

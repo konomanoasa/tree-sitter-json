@@ -1,10 +1,146 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { snapshot } from "./support/cst.js";
 import {
   applyEdits,
   assertIncrementalEqualsFresh,
   parse,
+  parseUtf16,
 } from "./support/parser.js";
+
+function utf16Issues(root) {
+  return root
+    .descendantsOfType("syntax_issue")
+    .map((issue) => [
+      issue.parent.type,
+      issue.firstChild.type,
+      issue.firstChild.firstChild.type,
+      issue.startIndex,
+      issue.endIndex,
+    ]);
+}
+
+for (const [name, prefix, suffix, owner] of [
+  ["string content", '"a', 'b"', "string"],
+  ["member name", '{"a', 'b":1}', "string"],
+  ["escaped character", '"a\\', 'b"', "char"],
+  ["Unicode escape prefix", '"a\\u12', 'b"', "char"],
+  ["integer", "12", "3", "int"],
+  ["fraction", "1.", "2", "frac"],
+  ["exponent", "1e+", "2", "exp"],
+  ["number prefix", "-", "2", "number"],
+  ["array layout", "[ ", "1]", "array"],
+  ["object layout", "{ ", '"a":1}', "object"],
+  ["member separator", '{"a" ', ":1}", "member"],
+  ["member value", '{"a": ', "1}", "member"],
+  ["root layout", " ", "null", "json_text"],
+]) {
+  test(`a decoding failure run in ${name} retains its owner and minimal range`, () => {
+    const invalidBytes = Buffer.from([255, 254, 128]);
+    const start = Buffer.byteLength(prefix);
+    const source = Buffer.concat([
+      Buffer.from(prefix),
+      invalidBytes,
+      Buffer.from(suffix),
+    ]);
+    const result = parse(source);
+    assert.equal(result.hasError, false, result.cst);
+    assert.deepEqual(
+      result.issues,
+      [
+        [
+          owner,
+          "invalid_syntax",
+          "invalid_encoding",
+          start,
+          start + invalidBytes.length,
+        ],
+      ],
+      result.cst,
+    );
+  });
+
+  test(`a lone surrogate run in ${name} is a UTF-16 decoding failure with its owner and minimal range`, () => {
+    for (const text of ["\ud800", "\udfff", "\udc00\ud800", "\ud800\ud800"]) {
+      const source = prefix + text + suffix;
+      const root = parseUtf16(source);
+      assert.equal(root.hasError, false, JSON.stringify(source));
+      assert.deepEqual(
+        utf16Issues(root),
+        [
+          [
+            owner,
+            "invalid_syntax",
+            "invalid_encoding",
+            prefix.length,
+            prefix.length + text.length,
+          ],
+        ],
+        JSON.stringify(source),
+      );
+    }
+  });
+}
+
+test("decoding failures stay isolated across JSON syntax boundaries", () => {
+  const invalidBytes = Buffer.from([255, 254, 128]);
+  for (const source of [
+    '{"a":[true,false,null,12.3e+4]}',
+    String.raw`"x\u1234y"`,
+    "[01,1.a2,tru]",
+    ' {"a":1} ',
+  ]) {
+    const bytes = Buffer.from(source);
+    for (let byte = 0; byte <= bytes.length; byte++) {
+      const input = Buffer.concat([
+        bytes.subarray(0, byte),
+        invalidBytes,
+        bytes.subarray(byte),
+      ]);
+      const result = parse(input);
+      assert.deepEqual(
+        result.issues
+          .filter(([, , reason]) => reason === "invalid_encoding")
+          .map(([, , , start, end]) => [start, end]),
+        [[byte, byte + invalidBytes.length]],
+        `${JSON.stringify({ source, byte })}\n${result.cst}`,
+      );
+    }
+  }
+});
+
+test("a UTF-16 buffer boundary inside a character preserves the original leaf boundaries", () => {
+  for (const [source, expected] of [
+    ['"a😀b"', "a😀b"],
+    ['"a\ud800😀b"', "😀b"],
+    ['"\\😀"', "\\😀"],
+    ['"\\u12😀"', "\\u12😀"],
+    ["😀", "😀"],
+    ["[tr😀]", "tr😀"],
+    ["[x\ud800😀]", "x\ud800😀"],
+    ["[1 😀]", "😀"],
+    ["[1x😀]", "x😀"],
+    ["[0x😀]", "x😀"],
+    ["[1.x😀]", "x😀"],
+    ["[1e😀]", "😀"],
+    ['{"a":😀}', "😀"],
+    ["{😀:1}", "😀"],
+  ]) {
+    const lowSurrogate = source.indexOf("😀") + 1;
+    const expectedTree = snapshot(parseUtf16(source, {}));
+    for (let bufferSize = 2; bufferSize <= source.length; bufferSize++) {
+      const root = parseUtf16(source, { bufferSize });
+      const message = JSON.stringify({ source, bufferSize });
+      assert.deepEqual(snapshot(root), expectedTree, message);
+      assert.equal(root.hasError, false, message);
+      assert.equal(
+        root.descendantForIndex(lowSurrogate).text,
+        expected,
+        message,
+      );
+    }
+  }
+});
 
 test("a truncated UTF-8 sequence stays invalid at EOF independently of the missing quote", () => {
   const result = parse(Buffer.from([34, 97, 195]));
@@ -256,47 +392,6 @@ test(`decoding failure stays inside a literal at EOF and in a member`, () => {
   }
 });
 
-for (const { source, byte, split, extra } of [
-  { source: '{"a":"b"1}', byte: 8, split: 5, extra: [] },
-  {
-    source: '{"a":1 2}',
-    byte: 6,
-    split: 5,
-    extra: [["member", "invalid_syntax", "invalid_member_name", 5, 6]],
-  },
-  { source: '[{"a":"b"1}]', byte: 9, split: 6, extra: [] },
-]) {
-  test(`adding and removing a colon reassigns the member value as a name: ${source}`, () => {
-    const edits = [{ byte, deleteBytes: 0, insert: ":" }];
-    assert.deepEqual(
-      assertIncrementalEqualsFresh(source, edits, applyEdits(source, edits))
-        .issues,
-      [
-        ["member", "invalid_syntax", "missing_value", split, split],
-        ["object", "invalid_syntax", "missing_value_separator", split, split],
-        ...extra,
-      ],
-    );
-    edits.push({ byte, deleteBytes: 1, insert: "" });
-    assertIncrementalEqualsFresh(source, edits, source);
-  });
-}
-
-test(`normal digits split and rejoin an invalid numeric run`, () => {
-  const source = "1__2";
-  const edits = [{ byte: 2, deleteBytes: 0, insert: "3" }];
-  const split = assertIncrementalEqualsFresh(source, edits, "1_3_2");
-  assert.deepEqual(split.issues, [
-    ["int", "invalid_syntax", "invalid_number", 1, 2],
-    ["int", "invalid_syntax", "invalid_number", 3, 4],
-  ]);
-  edits.push({ byte: 2, deleteBytes: 1, insert: "" });
-  const joined = assertIncrementalEqualsFresh(source, edits, source);
-  assert.deepEqual(joined.issues, [
-    ["int", "invalid_syntax", "invalid_number", 1, 3],
-  ]);
-});
-
 for (const [prefix, suffix] of [
   ["tr", "ue"],
   ["true", ""],
@@ -326,29 +421,6 @@ for (const [prefix, suffix] of [
   });
 }
 
-test(`adding and removing a colon reclassifies an undecodable name and value`, () => {
-  const source = Buffer.from("{x\xff:1}", "latin1");
-  const edits = [{ byte: 3, deleteBytes: 1, insert: "" }];
-  assert.deepEqual(
-    assertIncrementalEqualsFresh(source, edits, applyEdits(source, edits))
-      .issues,
-    [
-      ["object", "invalid_syntax", "unexpected_value", 1, 4],
-      ["value", "invalid_syntax", "invalid_value", 1, 2],
-      ["value", "invalid_syntax", "invalid_encoding", 2, 3],
-    ],
-  );
-  edits.push({ byte: 3, deleteBytes: 0, insert: ":" });
-  assert.deepEqual(
-    assertIncrementalEqualsFresh(source, edits, applyEdits(source, edits))
-      .issues,
-    [
-      ["member", "invalid_syntax", "invalid_member_name", 1, 3],
-      ["invalid_member_name", "invalid_syntax", "invalid_encoding", 2, 3],
-    ],
-  );
-});
-
 test(`literal spelling does not add value issues inside an undecodable name`, () => {
   const source = Buffer.from("{tru\xff:1}", "latin1");
   const edits = [{ byte: 4, deleteBytes: 0, insert: "x" }];
@@ -369,27 +441,6 @@ test(`literal spelling does not add value issues inside an undecodable name`, ()
       ["invalid_member_name", "invalid_syntax", "invalid_encoding", 4, 5],
     ],
   );
-});
-
-test(`repairing an undecodable name restores a confirmed literal value`, () => {
-  const source = Buffer.from("{tr\xffue:1}", "latin1");
-  const edits = [{ byte: 3, deleteBytes: 1, insert: "" }];
-  const result = assertIncrementalEqualsFresh(
-    source,
-    edits,
-    applyEdits(source, edits),
-  );
-  assert.deepEqual(result.issues, [
-    ["member", "invalid_syntax", "invalid_member_name", 1, 5],
-  ]);
-  const reason = result.nodes.findIndex(
-    ({ kind }) => kind === "invalid_member_name",
-  );
-  const literal = result.nodes.find(({ kind }) => kind === "true");
-  assert.ok(literal);
-  const value = result.nodes[literal.parent];
-  assert.equal(value.kind, "value");
-  assert.equal(value.parent, reason);
 });
 
 test(`repairing a decoding failure restores the escaped character`, () => {

@@ -3,10 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import language from "@konomanoasa/tree-sitter-json";
-import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { parseCst } from "./support/cst.js";
-import { parse } from "./support/parser.js";
+import { parse, parseUtf16 } from "./support/parser.js";
 
 function parseCorpus(text) {
   const sections = text.split("==================\n");
@@ -76,113 +75,6 @@ test("corpus input reader rejects unsupported conditions and framing", () => {
   }
 });
 
-function parseUtf16(source, options) {
-  const parser = new Parser();
-  parser.setLanguage(language);
-  return parser.parse(source, null, options).rootNode;
-}
-
-function utf16Issues(root) {
-  return root
-    .descendantsOfType("syntax_issue")
-    .map((issue) => [
-      issue.parent.type,
-      issue.firstChild.type,
-      issue.firstChild.firstChild.type,
-      issue.startIndex,
-      issue.endIndex,
-    ]);
-}
-
-for (const [name, prefix, suffix, owner] of [
-  ["string content", '"a', 'b"', "string"],
-  ["member name", '{"a', 'b":1}', "string"],
-  ["escaped character", '"a\\', 'b"', "char"],
-  ["Unicode escape prefix", '"a\\u12', 'b"', "char"],
-  ["integer", "12", "3", "int"],
-  ["fraction", "1.", "2", "frac"],
-  ["exponent", "1e+", "2", "exp"],
-  ["number prefix", "-", "2", "number"],
-  ["array layout", "[ ", "1]", "array"],
-  ["object layout", "{ ", '"a":1}', "object"],
-  ["member separator", '{"a" ', ":1}", "member"],
-  ["member value", '{"a": ', "1}", "member"],
-  ["root layout", " ", "null", "json_text"],
-]) {
-  test(`a decoding failure run in ${name} retains its owner and minimal range`, () => {
-    const invalidBytes = Buffer.from([255, 254, 128]);
-    const start = Buffer.byteLength(prefix);
-    const source = Buffer.concat([
-      Buffer.from(prefix),
-      invalidBytes,
-      Buffer.from(suffix),
-    ]);
-    const result = parse(source);
-    assert.equal(result.hasError, false, result.cst);
-    assert.deepEqual(
-      result.issues,
-      [
-        [
-          owner,
-          "invalid_syntax",
-          "invalid_encoding",
-          start,
-          start + invalidBytes.length,
-        ],
-      ],
-      result.cst,
-    );
-  });
-
-  test(`a lone surrogate run in ${name} is a UTF-16 decoding failure with its owner and minimal range`, () => {
-    for (const text of ["\ud800", "\udfff", "\udc00\ud800", "\ud800\ud800"]) {
-      const source = prefix + text + suffix;
-      const root = parseUtf16(source);
-      assert.equal(root.hasError, false, JSON.stringify(source));
-      assert.deepEqual(
-        utf16Issues(root),
-        [
-          [
-            owner,
-            "invalid_syntax",
-            "invalid_encoding",
-            prefix.length,
-            prefix.length + text.length,
-          ],
-        ],
-        JSON.stringify(source),
-      );
-    }
-  });
-}
-
-test("decoding failures stay isolated across JSON syntax boundaries", () => {
-  const invalidBytes = Buffer.from([255, 254, 128]);
-  for (const source of [
-    '{"a":[true,false,null,12.3e+4]}',
-    String.raw`"x\u1234y"`,
-    "[01,1.a2,tru]",
-    ' {"a":1} ',
-  ]) {
-    const bytes = Buffer.from(source);
-    for (let byte = 0; byte <= bytes.length; byte++) {
-      const input = Buffer.concat([
-        bytes.subarray(0, byte),
-        invalidBytes,
-        bytes.subarray(byte),
-      ]);
-      const result = parse(input);
-      assert.deepEqual(
-        result.issues
-          .filter(([, , reason]) => reason === "invalid_encoding")
-          .map(([, , , start, end]) => [start, end]),
-        [[byte, byte + invalidBytes.length]],
-        `${JSON.stringify({ source, byte })}\n${result.cst}`,
-      );
-    }
-  }
-});
-
 test("field lookups find only direct children", () => {
   for (const { source, expected } of [
     {
@@ -234,37 +126,6 @@ test("field lookups find only direct children", () => {
         }),
       );
     assert.deepEqual(lookups, expected, source);
-  }
-});
-
-test("a UTF-16 buffer boundary inside a character preserves the original leaf boundaries", () => {
-  for (const [source, expected] of [
-    ['"a😀b"', "a😀b"],
-    ['"a\ud800😀b"', "😀b"],
-    ['"\\😀"', "\\😀"],
-    ['"\\u12😀"', "\\u12😀"],
-    ["😀", "😀"],
-    ["[tr😀]", "tr😀"],
-    ["[x\ud800😀]", "x\ud800😀"],
-    ["[1 😀]", "😀"],
-    ["[1x😀]", "x😀"],
-    ["[0x😀]", "x😀"],
-    ["[1.x😀]", "x😀"],
-    ["[1e😀]", "😀"],
-    ['{"a":😀}', "😀"],
-    ["{😀:1}", "😀"],
-  ]) {
-    const lowSurrogate = source.indexOf("😀") + 1;
-    for (let bufferSize = 2; bufferSize <= source.length; bufferSize++) {
-      const root = parseUtf16(source, { bufferSize });
-      const message = JSON.stringify({ source, bufferSize });
-      assert.equal(root.hasError, false, message);
-      assert.equal(
-        root.descendantForIndex(lowSurrogate).text,
-        expected,
-        message,
-      );
-    }
   }
 });
 
