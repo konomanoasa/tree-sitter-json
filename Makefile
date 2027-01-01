@@ -1,5 +1,5 @@
 NAME := tree-sitter-json
-VERSION := 0.8.2
+VERSION := 0.8.3
 DESCRIPTION := Tree-sitter grammar for JSON.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-json
 
